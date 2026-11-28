@@ -58,7 +58,10 @@ function content(card, c) {
 
   switch (card.type) {
     case 'big':
-      return [line(card.text, 84)];
+      return [h('div', {
+        background: plate.bg, color: plate.fg, borderRadius: 26, padding: '18px 36px',
+        fontSize: 92, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', textAlign: 'center',
+      }, plain(card.text))];
     case 'stat':
       return (card.items ?? []).map((s) => h('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '24px 0' },
         h('div', { fontSize: 240, fontWeight: 800, lineHeight: 1, letterSpacing: '-0.05em' }, s.value),

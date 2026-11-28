@@ -15,6 +15,7 @@ import { hasPurchase, bookUrl, openCheckout, waitForPurchase, isForSale } from '
 import { CARD_COURSES } from './products.js';
 import CourseViewer from './CourseViewer.jsx';
 import Panel from './Panel.jsx';
+import TakeView from './TakeView.jsx';
 import { isAdmin } from './admin.js';
 import { loadTestTexts } from './tests/texts.js';
 // Worker is emitted as a separate asset (its URL only) — the pdfjs library
@@ -29,6 +30,8 @@ function PersonIcon({ size = 24 }) {
     </svg>
   );
 }
+
+const readTake = () => window.location.hash.match(/^#t\/([a-f0-9]{12})$/)?.[1] ?? null;
 
 const VIEWS = ['home', 'tests', 'courses', 'libro', 'panel', ...CARD_COURSES.map((c) => c.view)];
 
@@ -851,10 +854,13 @@ export default function Landing() {
     VIEWS.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'home'
   ));
 
+  const [takeToken, setTakeToken] = useState(readTake);
+
   useEffect(() => {
     const onHash = () => {
       const next = window.location.hash.slice(1);
       setView(VIEWS.includes(next) ? next : 'home');
+      setTakeToken(readTake());
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -972,6 +978,14 @@ export default function Landing() {
           onRegister={authed || !SHOW_ACCOUNT ? null : () => setShowRegister(true)}
           onSaveResult={authed ? saveResult : null}
           onOpenProduct={(view) => { setActiveTest(null); goTo(view); }}
+        />
+      )}
+
+      {takeToken && (
+        <TakeView
+          token={takeToken}
+          onClose={() => { setTakeToken(null); goTo('home'); }}
+          onOpenCourse={(v) => { setTakeToken(null); goTo(v); }}
         />
       )}
 
