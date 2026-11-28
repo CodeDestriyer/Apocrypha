@@ -84,7 +84,16 @@ function CourseEditor({ course, onBack }) {
   const [sel, setSel] = useState(null); // { ch, i } — i null = the chapter itself
   const [status, setStatus] = useState('');
   const [preview, setPreview] = useState(false);
+  const [open, setOpenRaw] = useState(() => readOpen(course.id)); // expanded chapter indices
   const loaded = useRef(false);
+
+  const setOpen = (fn) => setOpenRaw((prev) => {
+    const next = fn(new Set(prev));
+    try { localStorage.setItem(`pn-open:${course.id}`, JSON.stringify([...next])); } catch { /* private mode */ }
+    return next;
+  });
+  const expand = (ci) => setOpen((o) => o.add(ci));
+  const toggle = (ci) => setOpen((o) => { if (!o.delete(ci)) o.add(ci); return o; });
 
   useEffect(() => {
     loadCourseAdmin(course.id)
@@ -125,6 +134,7 @@ function CourseEditor({ course, onBack }) {
   };
   const addChapter = () => {
     edit((cs) => { cs.push({ title: '', cards: [] }); });
+    expand(chapters.length);
     setSel({ ch: chapters.length, i: null });
   };
 
@@ -148,16 +158,20 @@ function CourseEditor({ course, onBack }) {
       <div className="pn-cols">
         <aside className="pn-list">
           {chapters.map((ch, ci) => (
-            <div key={ci} className="pn-chapter">
-              <button
-                type="button"
-                className={`pn-row pn-row--chapter${sel?.ch === ci && sel.i == null ? ' is-sel' : ''}`}
-                onClick={() => setSel({ ch: ci, i: null })}
-              >
-                <span className="pn-n">{ci + 1}</span>
-                <span className="pn-snip">{ch.title || '—'}</span>
-              </button>
-              {ch.cards.map((c, i) => (
+            <div key={ci} className={`pn-chapter${open.has(ci) ? ' is-open' : ''}`}>
+              <div className="pn-chrow">
+                <button type="button" className="pn-fold" aria-expanded={open.has(ci)} onClick={() => toggle(ci)}>▸</button>
+                <button
+                  type="button"
+                  className={`pn-row pn-row--chapter${sel?.ch === ci && sel.i == null ? ' is-sel' : ''}`}
+                  onClick={() => { expand(ci); setSel({ ch: ci, i: null }); }}
+                >
+                  <span className="pn-n">{ci + 1}</span>
+                  <span className="pn-snip">{ch.title || '—'}</span>
+                  <span className="pn-count">{ch.cards.length}</span>
+                </button>
+              </div>
+              {open.has(ci) && ch.cards.map((c, i) => (
                 <button
                   key={i}
                   type="button"
@@ -169,7 +183,7 @@ function CourseEditor({ course, onBack }) {
                   <span className="pn-snip">{snippet(c) || '—'}</span>
                 </button>
               ))}
-              <button type="button" className="pn-add" onClick={() => addCard(ci)}>+ {t('panel.card')}</button>
+              {open.has(ci) && <button type="button" className="pn-add" onClick={() => addCard(ci)}>+ {t('panel.card')}</button>}
             </div>
           ))}
           <button type="button" className="pn-add pn-add--chapter" onClick={addChapter}>+ {t('panel.chapter')}</button>
@@ -210,11 +224,19 @@ function CourseEditor({ course, onBack }) {
                 const j = sel.ch + d;
                 if (j < 0 || j >= chapters.length) return;
                 edit((cs) => { [cs[sel.ch], cs[j]] = [cs[j], cs[sel.ch]]; });
+                setOpen((o) => {
+                  const a = o.has(sel.ch); const b = o.has(j);
+                  o.delete(sel.ch); o.delete(j);
+                  if (a) o.add(j);
+                  if (b) o.add(sel.ch);
+                  return o;
+                });
                 setSel({ ch: j, i: null });
               }}
               onDelete={() => {
                 if (!window.confirm(t('panel.confirmDeleteChapter'))) return;
                 edit((cs) => { cs.splice(sel.ch, 1); });
+                setOpen((o) => new Set([...o].filter((x) => x !== sel.ch).map((x) => (x > sel.ch ? x - 1 : x))));
                 setSel(null);
               }}
             />
@@ -231,6 +253,10 @@ function CourseEditor({ course, onBack }) {
       )}
     </main>
   );
+}
+
+function readOpen(courseId) {
+  try { return new Set(JSON.parse(localStorage.getItem(`pn-open:${courseId}`)) ?? []); } catch { return new Set(); }
 }
 
 function ChapterForm({ chapter, n, onTitle, onMove, onDelete }) {

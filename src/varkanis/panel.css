@@ -92,6 +92,23 @@
 .pn-row:hover { background: var(--wash); }
 .pn-row.is-sel { background: var(--ink); color: var(--paper); }
 .pn-row--chapter { font-weight: 700; }
+.pn-chrow { display: flex; align-items: center; }
+.pn-fold {
+  flex: none;
+  width: 22px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.pn-fold:hover { color: var(--ink); }
+.pn-chapter.is-open .pn-fold { transform: rotate(90deg); }
+.pn-count { flex: none; font: 500 11px 'JetBrains Mono', ui-monospace, monospace; opacity: 0.45; }
+.pn-chapter:not(.is-open) { margin-bottom: 2px; }
 .pn-n { min-width: 18px; color: var(--accent); }
 .pn-row.is-sel .pn-n { color: inherit; }
 .pn-type { flex: none; width: 46px; font: 500 11px 'JetBrains Mono', ui-monospace, monospace; opacity: 0.55; }
