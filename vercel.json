@@ -39,6 +39,10 @@
   ],
   "rewrites": [
     {
+      "source": "/t/:token",
+      "destination": "/api/take?t=:token"
+    },
+    {
       "source": "/apocrypha",
       "destination": "/index.html"
     },
@@ -46,5 +50,10 @@
       "source": "/apocrypha/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/take.js": {
+      "includeFiles": "api/_fonts/**"
+    }
+  }
 }

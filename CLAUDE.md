@@ -123,6 +123,20 @@ text, `**x**` as sticker plates, a right rail (like / save / share), double tap
 `id` — likes/saves in `profiles.course_marks` point at it, so keep ids when
 editing. Reading position is saved in `profiles.course_progress`.
 
+## Shared takes (`/t/<token>`)
+
+The share button on a course card opens Imagen / Enlace / Copiar enlace.
+`create_share()` (buyers/admins only) snapshots that one card from
+`course_content` into `shares` under a 12-hex token; `get_share()` reads one by
+token (anon). The table has no select policy, so shares can't be listed to
+rebuild the course, and the client never supplies the card text.
+
+`/t/<token>` is rewritten (vercel.json) to `api/take.js`: HTML with og: tags
+for chat previews that redirects to `/#t/<token>` (`TakeView.jsx`: the single
+card, no feed, "Ver curso"). `?img=og|story` returns the card as a PNG drawn by
+`api/_lib/takeImage.js` (satori + resvg, fonts in `api/_fonts/`, colours from
+`coursePalette.js`) — keep it roughly in step with the viewer's card styles.
+
 ## Author panel (`#panel`)
 
 Double tap on the author photo (top right) opens `#panel` — only for users in

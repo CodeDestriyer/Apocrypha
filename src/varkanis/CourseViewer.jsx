@@ -5,6 +5,7 @@ import { useProfile } from '../ProfileContext.jsx';
 import { loadCourse } from './purchase.js';
 import { isVideo } from './gifLink.js';
 import { BACKGROUNDS, toneOf } from './coursePalette.js';
+import ShareSheet from './ShareSheet.jsx';
 
 // Content shape (course_content.content):
 // { chapters: [{ title, cards: [card] }] }
@@ -193,6 +194,12 @@ export function Slide({ card, autoIndex, courseId, t, onClose, onNext, active = 
   );
 }
 
+// Light background -> the chrome over it (icons, caption) goes dark.
+export function isLightCard(card, autoIndex) {
+  const onImage = (card.image || card.type === 'media') && card.imageMode !== 'inline';
+  return !onImage && BACKGROUNDS[toneOf(card, autoIndex)][1] !== '#fff';
+}
+
 const Heart = (p) => (
   <svg viewBox="0 0 24 24" {...p}><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.2 4.4 2.5.7-1.3 2.2-2.5 4.4-2.5 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" /></svg>
 );
@@ -212,6 +219,7 @@ export default function CourseViewer({ course, onClose, preview }) {
   const [index, setIndex] = useState(0);
   const [hearts, setHearts] = useState([]);
   const [showSaved, setShowSaved] = useState(false);
+  const [shareKey, setShareKey] = useState(null);
   const [toast, setToast] = useState('');
   const scrollerRef = useRef(null);
   const lastTap = useRef(0);
@@ -317,9 +325,12 @@ export default function CourseViewer({ course, onClose, preview }) {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') { if (showSaved) setShowSaved(false); else onClose(); return; }
+      if (e.key === 'Escape') {
+        if (shareKey) setShareKey(null); else if (showSaved) setShowSaved(false); else onClose();
+        return;
+      }
       const step = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ' ': 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
-      if (!step || showSaved) return;
+      if (!step || showSaved || shareKey) return;
       e.preventDefault();
       go(index + step);
     };
@@ -345,13 +356,6 @@ export default function CourseViewer({ course, onClose, preview }) {
 
   const flash = (msg) => { setToast(msg); setTimeout(() => setToast(''), 1600); };
 
-  const share = async () => {
-    const url = `${window.location.origin}/#${course.view ?? ''}`;
-    try {
-      if (navigator.share) await navigator.share({ title: course.title, url });
-      else { await navigator.clipboard.writeText(url); flash(t('course.copied')); }
-    } catch { /* share sheet dismissed */ }
-  };
 
   // Double tap = like, with a heart where the finger was.
   const onTap = (e) => {
@@ -369,8 +373,7 @@ export default function CourseViewer({ course, onClose, preview }) {
   };
 
   const current = cards[index];
-  const onImage = current && (current.card.image || current.card.type === 'media') && current.card.imageMode !== 'inline';
-  const light = current && !onImage && BACKGROUNDS[toneOf(current.card, current.auto)][1] !== '#fff';
+  const light = current && isLightCard(current.card, current.auto);
   const pct = cards.length > 1 ? (index / (cards.length - 1)) * 100 : 0;
   const saved = cards.filter((c) => c.key && has('saved', c.key));
 
@@ -429,7 +432,7 @@ export default function CourseViewer({ course, onClose, preview }) {
           >
             <Bookmark />
           </button>
-          <button type="button" className="cv-rail-btn" onClick={share} aria-label={t('course.share')}>
+          <button type="button" className="cv-rail-btn" onClick={() => setShareKey(current.key)} aria-label={t('course.share')}>
             <Share />
           </button>
         </div>
@@ -447,6 +450,10 @@ export default function CourseViewer({ course, onClose, preview }) {
         <Heart key={h.id} className="cv-burst" style={{ left: h.x, top: h.y }} />
       ))}
       {toast && <div className="cv-toast">{toast}</div>}
+
+      {shareKey && (
+        <ShareSheet course={course} cardKey={shareKey} onClose={() => setShareKey(null)} flash={flash} />
+      )}
 
       {showSaved && (
         <div className="cv-sheet-wrap" onClick={() => setShowSaved(false)}>
