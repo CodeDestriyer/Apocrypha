@@ -31,6 +31,16 @@ export function inkOn(hex) {
 const LEGACY = { paper: 'white', accent: 'wine' };
 export const AUTO = ['dark', 'blue', 'wine', 'sunset', 'purple', 'yellow', 'green', 'night', 'pink', 'ocean', 'orange'];
 
+// Resolved colours of a card: tone, then the card's own text/plate picks.
+// Text on a background photo defaults to white.
+export function cardInks(card, autoIndex = 0, onImage = false) {
+  const [bg, toneFg, tonePlateFg] = BACKGROUNDS[toneOf(card, autoIndex)];
+  const fg = card?.color ?? (onImage ? '#fff' : toneFg);
+  const plate = card?.plate ?? fg;
+  const plateFg = card?.color || card?.plate || onImage ? inkOn(plate) : tonePlateFg;
+  return { bg, fg, plate, plateFg };
+}
+
 export function toneOf(card, autoIndex = 0) {
   if (card?.type === 'chapter' || card?.type === 'end') return 'dark';
   const t = LEGACY[card?.tone] ?? card?.tone;

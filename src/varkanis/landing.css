@@ -2264,3 +2264,65 @@
 }
 .cv-sheet-row span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cv-sheet-dot { flex: none; width: 36px; height: 48px; border-radius: 6px; background: var(--bg); }
+
+.cv-sheet-err { margin: 6px 0 4px; text-align: center; font-size: 15px; color: #888; }
+.cv-share-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 4px; }
+.cv-share-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #111;
+  font: 600 13px 'Inter Tight', sans-serif;
+  cursor: pointer;
+}
+.cv-share-opt svg {
+  width: 52px;
+  height: 52px;
+  padding: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #f0f0f0;
+  fill: none;
+  stroke: #111;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cv-share-opt:nth-child(2) svg { fill: #111; stroke: none; }
+.cv-share-opt:disabled { opacity: 0.35; cursor: default; }
+.cv-share-opt:not(:disabled):active svg { transform: scale(0.94); }
+
+/* Shared take: one card, no feed. */
+.cv-take .cv-card { cursor: default; }
+.cv-take-bar {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  right: 16px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cv-take-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: #fff; font-size: 14px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+.cv-take-who strong { font-size: 16px; }
+.cv-take-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.9; }
+.cv-take.is-light .cv-take-who { color: #111; text-shadow: none; }
+.cv-take-cta {
+  flex: none;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #fe2c55;
+  color: #fff;
+  font: 700 15px 'Inter Tight', sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.cv-take-cta:active { transform: scale(0.96); }
