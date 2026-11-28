@@ -5,6 +5,7 @@ import { CARD_COURSES } from './products.js';
 import CourseViewer, { Slide, BACKGROUNDS, toneOf } from './CourseViewer.jsx';
 import { isAdmin, loadCourseAdmin, saveDraft, publishCourse, uploadMedia } from './admin.js';
 import { resolveMediaLink } from './gifLink.js';
+import { INKS } from './coursePalette.js';
 import { EDITABLE_TESTS, originalTexts, currentOverrides, saveTestTexts } from './tests/texts.js';
 import './panel.css';
 
@@ -277,11 +278,12 @@ function ChapterForm({ chapter, n, onTitle, onMove, onDelete }) {
 function CardForm({ card, autoIndex, courseId, onChange, onMove, onDuplicate, onDelete }) {
   const { t } = useStrings();
   const set = (k, v) => onChange({ ...card, [k]: v });
+  const setOpt = (k, v) => { const { [k]: _, ...rest } = card; onChange(v ? { ...rest, [k]: v } : rest); };
   const setType = (type) => {
-    const { id, tone, image, imageMode } = card;
+    const keep = Object.fromEntries(['tone', 'color', 'plate', 'image', 'imageMode'].filter((k) => card[k]).map((k) => [k, card[k]]));
     // Carry over whichever text the old card had into the new type's main field.
     const carry = snippet(card);
-    const next = { id: id ?? newId(), type, ...structuredClone(BLANK[type]), ...(tone ? { tone } : {}), ...(image ? { image } : {}), ...(imageMode ? { imageMode } : {}) };
+    const next = { id: card.id ?? newId(), type, ...structuredClone(BLANK[type]), ...keep };
     const main = { big: 'text', text: 'body', poll: 'q', reveal: 'q', task: 'text', quote: 'text' }[type];
     if (main && carry) next[main] = carry;
     onChange(next);
@@ -330,6 +332,8 @@ function CardForm({ card, autoIndex, courseId, onChange, onMove, onDuplicate, on
             />
           ))}
         </div>
+        <InkRow label={t('panel.f.textColor')} value={card.color} onChange={(v) => setOpt('color', v)} />
+        <InkRow label={t('panel.f.plateColor')} value={card.plate} onChange={(v) => setOpt('plate', v)} />
 
         {card.type === 'big' && text('text', t('panel.f.text'), 3)}
         {card.type === 'text' && <>{line('kicker', t('panel.f.kicker'))}{line('title', t('panel.f.title'))}{text('body', t('panel.f.body'), 6)}</>}
@@ -378,6 +382,25 @@ function CardForm({ card, autoIndex, courseId, onChange, onMove, onDuplicate, on
         <Actions onMove={onMove} onDuplicate={onDuplicate} onDelete={onDelete} />
       </div>
       <Phone card={card} autoIndex={autoIndex} courseId={courseId} />
+    </div>
+  );
+}
+
+// Auto, a few presets, or anything from the native picker.
+function InkRow({ label, value, onChange }) {
+  const custom = value && !INKS.includes(value);
+  return (
+    <div className="pn-ink">
+      <span className="pn-label">{label}</span>
+      <div className="pn-pills pn-tones">
+        <button type="button" className={`pn-auto${value ? '' : ' is-on'}`} onClick={() => onChange(null)}>auto</button>
+        {INKS.map((c) => (
+          <button key={c} type="button" style={{ background: c }} className={value === c ? 'is-on' : ''} onClick={() => onChange(c)} aria-label={c} />
+        ))}
+        <label className={`pn-pick${custom ? ' is-on' : ''}`} style={custom ? { background: value } : undefined}>
+          <input type="color" value={value ?? '#ffffff'} onChange={(e) => onChange(e.target.value)} />
+        </label>
+      </div>
     </div>
   );
 }

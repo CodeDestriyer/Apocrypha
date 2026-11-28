@@ -358,6 +358,8 @@ const DICT = {
   'panel.f.stats': 'Cifras',
   'panel.f.media': 'Imagen / GIF',
   'panel.f.image': 'Foto / GIF',
+  'panel.f.textColor': 'Texto',
+  'panel.f.plateColor': 'Resaltado',
   'panel.f.mode.bg': 'Fondo',
   'panel.f.mode.inline': 'Bajo el texto',
   'panel.f.caption': 'Pie',

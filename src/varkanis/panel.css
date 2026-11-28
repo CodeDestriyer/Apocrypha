@@ -134,6 +134,19 @@
 .pn-tones button.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pn-tones .pn-auto { width: auto; padding: 0 10px; background: var(--paper); }
 .pn-tones .pn-auto.is-on { background: var(--ink); color: var(--paper); outline: none; }
+.pn-ink { display: flex; flex-direction: column; gap: 6px; }
+.pn-pick {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: conic-gradient(#ff3d7f, #ffd400, #7dff6b, #00d1ff, #b49cff, #ff3d7f);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.pn-pick.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pn-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 .pn-field { display: flex; flex-direction: column; gap: 6px; }
 .pn-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }

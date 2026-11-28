@@ -15,6 +15,19 @@ export const BACKGROUNDS = {
   ocean:  ['linear-gradient(160deg, #1f3cff, #00b4ff)', '#fff', '#1f5cff'],
   night:  ['linear-gradient(160deg, #120c2c, #4a1f7a)', '#fff', '#2a1450'],
 };
+// Free colours for text / plates, picked in the panel.
+export const INKS = ['#ffffff', '#111111', '#ffd400', '#ff3d7f', '#00d1ff', '#7dff6b', '#ff5a1f', '#b49cff'];
+
+// Black or white, whichever reads on a solid hex colour.
+export function inkOn(hex) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!m) return '#111';
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#111' : '#fff';
+}
+
 const LEGACY = { paper: 'white', accent: 'wine' };
 export const AUTO = ['dark', 'blue', 'wine', 'sunset', 'purple', 'yellow', 'green', 'night', 'pink', 'ocean', 'orange'];
 

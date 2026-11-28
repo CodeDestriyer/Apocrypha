@@ -4,13 +4,14 @@ import { useStrings } from '../strings.jsx';
 import { useProfile } from '../ProfileContext.jsx';
 import { loadCourse } from './purchase.js';
 import { isVideo } from './gifLink.js';
-import { BACKGROUNDS, toneOf } from './coursePalette.js';
+import { BACKGROUNDS, inkOn, toneOf } from './coursePalette.js';
 
 // Content shape (course_content.content):
 // { chapters: [{ title, cards: [card] }] }
 // One idea per card, ~30 words max. Every card has a stable `id` (likes and
 // saves point at it) and takes optional:
 //   tone:  a BACKGROUNDS key; unset = auto, rotating by position
+//   color: text hex; plate: sticker-plate hex (defaults to the text colour)
 //   image: photo/GIF/mp4 URL — the background with text on top, or with
 //          imageMode: 'inline', right under the text on the card's colour
 //   { type: 'big',    text }                         one line in sticker plates
@@ -27,8 +28,12 @@ import { BACKGROUNDS, toneOf } from './coursePalette.js';
 export { BACKGROUNDS, toneOf } from './coursePalette.js';
 
 function slideStyle(card, autoIndex) {
-  const [bg, fg, plateFg] = BACKGROUNDS[toneOf(card, autoIndex)];
-  return { '--bg': bg, '--fg': fg, '--plate-fg': plateFg };
+  const [bg, toneFg, tonePlateFg] = BACKGROUNDS[toneOf(card, autoIndex)];
+  const onImage = !!(card.image ?? (card.type === 'media' && card.src)) && card.imageMode !== 'inline';
+  const fg = card.color ?? (onImage ? '#fff' : toneFg);
+  const plate = card.plate ?? fg;
+  const plateFg = card.color || card.plate || onImage ? inkOn(plate) : tonePlateFg;
+  return { '--bg': bg, '--fg': fg, '--plate': plate, '--plate-fg': plateFg };
 }
 
 function inline(text = '') {

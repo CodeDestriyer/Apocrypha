@@ -1937,7 +1937,6 @@
   user-select: none;
 }
 .cv-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cv-card.has-image { --fg: #fff; --plate-fg: #111; }
 .cv-card.has-image::before {
   content: '';
   position: absolute;
@@ -1965,7 +1964,7 @@
 /* Text sticker: the line-by-line box TikTok puts behind text. */
 .cv-plate,
 .cv-hl {
-  background: var(--fg);
+  background: var(--plate);
   color: var(--plate-fg);
   border-radius: 8px;
   -webkit-box-decoration-break: clone;
@@ -2032,7 +2031,7 @@
 .cv-tag {
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--fg);
+  background: var(--plate);
   color: var(--plate-fg);
   font-size: 13px;
   font-weight: 700;
@@ -2064,7 +2063,7 @@
   padding: 13px 26px;
   border: 0;
   border-radius: 999px;
-  background: var(--fg);
+  background: var(--plate);
   color: var(--plate-fg);
   font: 700 17px 'Inter Tight', sans-serif;
   cursor: pointer;
