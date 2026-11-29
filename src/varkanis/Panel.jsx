@@ -280,7 +280,7 @@ function CardForm({ card, autoIndex, courseId, onChange, onMove, onDuplicate, on
   const set = (k, v) => onChange({ ...card, [k]: v });
   const setOpt = (k, v) => { const { [k]: _, ...rest } = card; onChange(v ? { ...rest, [k]: v } : rest); };
   const setType = (type) => {
-    const keep = Object.fromEntries(['tone', 'color', 'plate', 'image', 'imageMode'].filter((k) => card[k]).map((k) => [k, card[k]]));
+    const keep = Object.fromEntries(['tone', 'color', 'plate', 'stroke', 'image', 'imageMode'].filter((k) => card[k]).map((k) => [k, card[k]]));
     // Carry over whichever text the old card had into the new type's main field.
     const carry = snippet(card);
     const next = { id: card.id ?? newId(), type, ...structuredClone(BLANK[type]), ...keep };
@@ -334,6 +334,7 @@ function CardForm({ card, autoIndex, courseId, onChange, onMove, onDuplicate, on
         </div>
         <InkRow label={t('panel.f.textColor')} value={card.color} onChange={(v) => setOpt('color', v)} />
         <InkRow label={t('panel.f.plateColor')} value={card.plate} onChange={(v) => setOpt('plate', v)} />
+        <InkRow label={t('panel.f.stroke')} none={t('panel.f.none')} value={card.stroke} onChange={(v) => setOpt('stroke', v)} />
 
         {card.type === 'big' && text('text', t('panel.f.text'), 3)}
         {card.type === 'text' && <>{line('kicker', t('panel.f.kicker'))}{line('title', t('panel.f.title'))}{text('body', t('panel.f.body'), 6)}</>}
@@ -387,18 +388,18 @@ function CardForm({ card, autoIndex, courseId, onChange, onMove, onDuplicate, on
 }
 
 // Auto, a few presets, or anything from the native picker.
-function InkRow({ label, value, onChange }) {
+function InkRow({ label, none = 'auto', value, onChange }) {
   const custom = value && !INKS.includes(value);
   return (
     <div className="pn-ink">
       <span className="pn-label">{label}</span>
       <div className="pn-pills pn-tones">
-        <button type="button" className={`pn-auto${value ? '' : ' is-on'}`} onClick={() => onChange(null)}>auto</button>
+        <button type="button" className={`pn-auto${value ? '' : ' is-on'}`} onClick={() => onChange(null)}>{none}</button>
         {INKS.map((c) => (
           <button key={c} type="button" style={{ background: c }} className={value === c ? 'is-on' : ''} onClick={() => onChange(c)} aria-label={c} />
         ))}
         <label className={`pn-pick${custom ? ' is-on' : ''}`} style={custom ? { background: value } : undefined}>
-          <input type="color" value={value ?? '#ffffff'} onChange={(e) => onChange(e.target.value)} />
+          <input type="color" value={value ?? '#111111'} onChange={(e) => onChange(e.target.value)} />
         </label>
       </div>
     </div>

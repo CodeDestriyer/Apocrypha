@@ -1972,6 +1972,11 @@
   text-shadow: none;
 }
 .cv-plate { padding: 2px 12px; }
+
+/* Outline: drawn behind the fill (paint-order), so only the outer half shows. */
+.cv-card.has-stroke .cv-inner { -webkit-text-stroke: 0.24em var(--stroke); paint-order: stroke fill; text-shadow: none; }
+.cv-card.has-stroke :is(.cv-hl, .cv-tag, .cv-pill, .cv-sticker) { -webkit-text-stroke: 0; }
+.cv-card.has-stroke .cv-plate { background: none; color: inherit; }
 .cv-hl { padding: 0 6px; margin: 0 -1px; }
 
 .cv-big {

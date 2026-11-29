@@ -13,6 +13,7 @@ import ShareSheet from './ShareSheet.jsx';
 // saves point at it) and takes optional:
 //   tone:  a BACKGROUNDS key; unset = auto, rotating by position
 //   color: text hex; plate: sticker-plate hex (defaults to the text colour)
+//   stroke: outline hex; on a `big` card it replaces the plate
 //   image: photo/GIF/mp4 URL — the background with text on top, or with
 //          imageMode: 'inline', right under the text on the card's colour
 //   { type: 'big',    text }                         one line in sticker plates
@@ -30,8 +31,8 @@ export { BACKGROUNDS, toneOf } from './coursePalette.js';
 
 function slideStyle(card, autoIndex) {
   const onImage = !!(card.image ?? (card.type === 'media' && card.src)) && card.imageMode !== 'inline';
-  const { bg, fg, plate, plateFg } = cardInks(card, autoIndex, onImage);
-  return { '--bg': bg, '--fg': fg, '--plate': plate, '--plate-fg': plateFg };
+  const { bg, fg, plate, plateFg, stroke } = cardInks(card, autoIndex, onImage);
+  return { '--bg': bg, '--fg': fg, '--plate': plate, '--plate-fg': plateFg, ...(stroke ? { '--stroke': stroke } : {}) };
 }
 
 function inline(text = '') {
@@ -182,7 +183,7 @@ export function Slide({ card, autoIndex, courseId, t, onClose, onNext, active = 
     : <img className={inline ? 'cv-inline-media' : 'cv-bg'} src={mediaSrc(courseId, src)} alt="" loading="lazy" />);
   return (
     <section
-      className={`cv-card cv-card--${card.type ?? 'text'}${src && !inline ? ' has-image' : ''}${inline ? ' has-inline' : ''} ${className}`}
+      className={`cv-card cv-card--${card.type ?? 'text'}${src && !inline ? ' has-image' : ''}${inline ? ' has-inline' : ''}${card.stroke ? ' has-stroke' : ''} ${className}`}
       style={slideStyle(card, autoIndex)}
       {...rest}
     >

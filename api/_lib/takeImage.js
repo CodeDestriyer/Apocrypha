@@ -39,13 +39,19 @@ const paras = (s = '') => s.split(/\n\s*\n/).map((p) => p.replace(/\n/g, ' ').tr
 function rich(text, plate) {
   return text.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).flatMap((part) => (
     part.startsWith('**')
-      ? [h('span', { background: plate.bg, color: plate.fg, borderRadius: 14, padding: '0 14px', margin: '4px 6px' }, part.slice(2, -2))]
+      ? [h('span', { background: plate.bg, color: plate.fg, textShadow: 'none', borderRadius: 14, padding: '0 14px', margin: '4px 6px' }, part.slice(2, -2))]
       : part.split(/\s+/).filter(Boolean).map((w) => h('span', { margin: '4px 9px' }, w))
   ));
 }
 
 const MAIN = 80;
 const SUB = 56;
+
+// Satori has no paint-order, so the outline is a ring of hard shadows.
+const ring = (color, r) => Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2;
+  return `${(Math.cos(a) * r).toFixed(1)}px ${(Math.sin(a) * r).toFixed(1)}px 0 ${color}`;
+}).join(', ');
 
 const STILL = /\.(png|jpe?g)(\?|$)/i;
 
@@ -59,7 +65,7 @@ function content(card, c) {
   switch (card.type) {
     case 'big':
       return [h('div', {
-        background: plate.bg, color: plate.fg, borderRadius: 26, padding: '18px 36px',
+        ...(c.stroke ? {} : { background: plate.bg, color: plate.fg }), borderRadius: 26, padding: '18px 36px',
         fontSize: 92, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', textAlign: 'center',
       }, plain(card.text))];
     case 'stat':
@@ -68,7 +74,7 @@ function content(card, c) {
         h('div', { fontSize: SUB, fontWeight: 600, opacity: 0.75, marginTop: 12 }, plain(s.label))));
     case 'poll':
       return [h('div', {
-        display: 'flex', flexDirection: 'column', width: 820, padding: 44, borderRadius: 44, background: '#fff', color: '#111',
+        display: 'flex', flexDirection: 'column', width: 820, padding: 44, borderRadius: 44, background: '#fff', color: '#111', textShadow: 'none',
       },
       h('div', { fontSize: 54, fontWeight: 800, lineHeight: 1.2, textAlign: 'center', marginBottom: 20 }, plain(card.q)),
       ...(card.options ?? []).filter(Boolean).map((o) => h('div', {
@@ -76,11 +82,11 @@ function content(card, c) {
       }, o)))];
     case 'reveal':
       return [line(card.q, MAIN), h('div', {
-        display: 'flex', marginTop: 50, padding: '28px 60px', borderRadius: 999, background: plate.bg, color: plate.fg, fontSize: 46, fontWeight: 700,
+        display: 'flex', marginTop: 50, padding: '28px 60px', borderRadius: 999, background: plate.bg, color: plate.fg, textShadow: 'none', fontSize: 46, fontWeight: 700,
       }, '¿Verdad o mito?')];
     case 'task':
       return [
-        h('div', { display: 'flex', padding: '12px 30px', borderRadius: 999, background: plate.bg, color: plate.fg, fontSize: 34, fontWeight: 700, marginBottom: 40 }, 'Tu turno'),
+        h('div', { display: 'flex', padding: '12px 30px', borderRadius: 999, background: plate.bg, color: plate.fg, textShadow: 'none', fontSize: 34, fontWeight: 700, marginBottom: 40 }, 'Tu turno'),
         line(card.text, MAIN),
       ];
     case 'quote':
@@ -106,8 +112,8 @@ export async function renderTake({ card, auto = 0, title = '' }, format = 'og') 
   const [width, height] = SIZES[format] ?? SIZES.og;
   const image = card.image ?? (card.type === 'media' ? card.src : null);
   const photo = image && STILL.test(image) ? image : null;
-  const { bg, fg, plate, plateFg } = cardInks(card, auto, !!photo);
-  const c = { fg, plate, plateFg };
+  const { bg, fg, plate, plateFg, stroke } = cardInks(card, auto, !!photo);
+  const c = { fg, plate, plateFg, stroke };
 
   const tree = h('div', {
     position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -117,7 +123,7 @@ export async function renderTake({ card, auto = 0, title = '' }, format = 'og') 
   },
   photo && { type: 'img', props: { src: photo, width, height, style: { position: 'absolute', top: 0, left: 0, width, height, objectFit: 'cover' } } },
   photo && h('div', { position: 'absolute', top: 0, left: 0, width, height, backgroundColor: 'rgba(0,0,0,0.45)' }),
-  h('div', { display: 'flex', flexDirection: 'column', alignItems: 'center' }, content(card, c)),
+  h('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', ...(stroke ? { textShadow: ring(stroke, 7) } : {}) }, content(card, c)),
   h('div', {
     position: 'absolute', bottom: format === 'story' ? 110 : 64, left: 0, right: 0,
     display: 'flex', justifyContent: 'center', fontSize: 34, fontWeight: 700, opacity: 0.9,

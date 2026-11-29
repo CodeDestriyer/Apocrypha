@@ -38,7 +38,7 @@ export function cardInks(card, autoIndex = 0, onImage = false) {
   const fg = card?.color ?? (onImage ? '#fff' : toneFg);
   const plate = card?.plate ?? fg;
   const plateFg = card?.color || card?.plate || onImage ? inkOn(plate) : tonePlateFg;
-  return { bg, fg, plate, plateFg };
+  return { bg, fg, plate, plateFg, stroke: card?.stroke ?? null };
 }
 
 export function toneOf(card, autoIndex = 0) {
