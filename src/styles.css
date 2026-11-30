@@ -4790,3 +4790,35 @@ body {
   .nota-study .study-card-inner { height: min(64vh, 520px); min-height: 0; }
   .nota-study-back.study-card-back { padding: 22px 18px; font-size: 15px; }
 }
+
+/* ============ Pizarras (board list) ============ */
+.pizarras-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pizarra-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s;
+}
+.pizarra-card:hover { border-color: var(--wine); }
+.pizarra-card.menu-open { z-index: 30; }
+.pizarra-open {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%;
+  padding: 16px 52px 16px 16px;
+  border: 0; background: transparent;
+  font: inherit; color: inherit; text-align: left;
+  cursor: pointer;
+}
+.pizarra-name {
+  flex: 1; min-width: 0;
+  font-family: 'EB Garamond', serif;
+  font-size: 18px; font-weight: 600; line-height: 1.2;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.pizarra-name.untitled { color: var(--text-dim); }
+.pizarra-date { margin-left: auto; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+.pizarra-gear { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
+.pizarra-rename { display: block; width: calc(100% - 62px); margin: 10px 52px 10px 10px; }
