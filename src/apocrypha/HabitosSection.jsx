@@ -3,6 +3,8 @@ import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitTypes.jsx';
+import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape } from './taskTypes.jsx';
+import { habitPatch, habitTaskType } from './habitTasks.js';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -34,8 +36,10 @@ const fmtPrecedent = (iso) => {
 
 // "Hábitos" (Salud › Hábitos) — a quit-counter. Each entry counts up live from
 // the moment you started (or last relapsed); a relapse resets the clock. Each
-// habit carries an optional mark (Nutrición / Descanso / Otros) that groups and colours
-// the list. A habit is { id, name, since, type?, created_at } on profile.habits.
+// habit carries an optional mark (Nutrición / Descanso / Tareas / Otros) that
+// groups and colours the list; Tareas habits are also handed out daily as tasks
+// of their `taskType` (habitTasks.js). A habit is
+// { id, name, since, type?, taskType?, taskUntil?, created_at } on profile.habits.
 export default function HabitosSection({ rootOnBack }) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
@@ -49,11 +53,13 @@ export default function HabitosSection({ rootOnBack }) {
 
   const [draft, setDraft] = useState('');
   const [draftType, setDraftType] = useState(null);
+  const [draftTaskType, setDraftTaskType] = useState(DEFAULT_TYPE);
   const [draftNote, setDraftNote] = useState('');
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState('');
   const [editType, setEditType] = useState(null);
+  const [editTaskType, setEditTaskType] = useState(DEFAULT_TYPE);
   const [editTimer, setEditTimer] = useState(true);
   const [editNote, setEditNote] = useState('');
   const [menuId, setMenuId] = useState(null);
@@ -87,10 +93,15 @@ export default function HabitosSection({ rootOnBack }) {
     const name = draft.trim();
     if (!name) return;
     const nowISO = new Date().toISOString();
-    setHabits((h) => [{ id: newId(), name, since: nowISO, type: draftType, note: draftNote.trim(), created_at: nowISO }, ...h]);
+    const taskType = draftType === 'tareas' ? { taskType: draftTaskType } : {};
+    setHabits((h) => [{ id: newId(), name, since: nowISO, type: draftType, ...taskType, note: draftNote.trim(), created_at: nowISO }, ...h]);
     expandGroup(draftType ?? 'otros'); // don't hide a fresh habit inside a collapsed folder
+    closeAdd();
+  };
+  const closeAdd = () => {
     setDraft('');
     setDraftType(null);
+    setDraftTaskType(DEFAULT_TYPE);
     setDraftNote('');
     setAdding(false);
   };
@@ -99,20 +110,22 @@ export default function HabitosSection({ rootOnBack }) {
     if (!window.confirm(t('habits.resetConfirm'))) return;
     setHabits((h) => h.map((x) => (x.id === id ? { ...x, since: new Date().toISOString() } : x)));
   };
-  const remove = (id) => { setMenuId(null); setEditId(null); setHabits((h) => h.filter((x) => x.id !== id)); };
+  const remove = (id) => { setMenuId(null); setEditId(null); update((curr) => habitPatch(curr, id, null)); };
 
   const startEdit = (hb) => {
     setMenuId(null);
     setEditId(hb.id);
     setEditText(hb.name);
     setEditType(habitTypeOf(hb));
+    setEditTaskType(habitTaskType(hb));
     setEditTimer(hb.timer !== false);
     setEditNote(hb.note ?? '');
   };
   const saveEdit = () => {
     const name = editText.trim();
     if (!name) { remove(editId); return; }
-    setHabits((h) => h.map((x) => (x.id === editId ? { ...x, name, type: editType, timer: editTimer, note: editNote.trim() } : x)));
+    const taskType = editType === 'tareas' ? { taskType: editTaskType } : {};
+    update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, timer: editTimer, note: editNote.trim() }));
     setEditId(null);
   };
   const cancelEdit = () => setEditId(null);
@@ -156,6 +169,25 @@ export default function HabitosSection({ rootOnBack }) {
         >
           <HabitShape type={tp} filled={selected === tp} size={22} />
           <span className="tareas-type-chip-label">{t(HABIT_TYPES[tp].labelKey)}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  // Which Tareas type a Tareas-marked habit's daily task gets.
+  const taskTypePicker = (selected, onPick) => (
+    <div className="tareas-type-picker">
+      {TYPE_ORDER.map((tp) => (
+        <button
+          key={tp}
+          className={`tareas-type-chip ${selected === tp ? 'active' : ''}`}
+          style={{ '--type-color': TASK_TYPES[tp].color }}
+          onClick={() => onPick(tp)}
+          aria-pressed={selected === tp}
+          aria-label={t(TASK_TYPES[tp].labelKey)}
+        >
+          <TaskShape type={tp} done={selected === tp} size={22} />
+          <span className="tareas-type-chip-label">{t(TASK_TYPES[tp].labelKey)}</span>
         </button>
       ))}
     </div>
@@ -212,6 +244,7 @@ export default function HabitosSection({ rootOnBack }) {
         maxLength={60}
       />
       {markPicker(editType, setEditType)}
+      {editType === 'tareas' && taskTypePicker(editTaskType, setEditTaskType)}
       <textarea
         className="cards-field-input habito-note"
         value={editNote}
@@ -319,11 +352,12 @@ export default function HabitosSection({ rootOnBack }) {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') add();
-                if (e.key === 'Escape') { setAdding(false); setDraft(''); setDraftType(null); setDraftNote(''); }
+                if (e.key === 'Escape') closeAdd();
               }}
               maxLength={60}
             />
             {markPicker(draftType, setDraftType)}
+            {draftType === 'tareas' && taskTypePicker(draftTaskType, setDraftTaskType)}
             <textarea
               className="cards-field-input habito-note"
               value={draftNote}
@@ -333,7 +367,7 @@ export default function HabitosSection({ rootOnBack }) {
               maxLength={2000}
             />
             <div className="cards-panel-actions">
-              <button className="cards-secondary-btn" onClick={() => { setAdding(false); setDraft(''); setDraftType(null); setDraftNote(''); }}>
+              <button className="cards-secondary-btn" onClick={closeAdd}>
                 {t('cards.cancel')}
               </button>
               <button className="cards-primary-btn" onClick={add} disabled={!draft.trim()}>

@@ -12,6 +12,7 @@ import SaludSection from './apocrypha/SaludSection.jsx';
 import PesoSection from './apocrypha/PesoSection.jsx';
 import HabitosSection from './apocrypha/HabitosSection.jsx';
 import TareasSection from './apocrypha/TareasSection.jsx';
+import { useHabitTaskSync } from './apocrypha/habitTasks.js';
 import FinanzasSection from './apocrypha/FinanzasSection.jsx';
 import BodySection from './apocrypha/BodySection.jsx';
 import LoginScreen from './LoginScreen.jsx';
@@ -144,6 +145,7 @@ function Shell() {
   const GATE_ENABLED = false;
   const inApp = useMemo(() => isInAppBrowser(), []);
   const gated = GATE_ENABLED && inApp && !bypassGate;
+  useHabitTaskSync(status === 'ready');
 
   useEffect(() => {
     // Clear the splash stuck-recovery timer once we render real content —
