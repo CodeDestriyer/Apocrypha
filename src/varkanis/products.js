@@ -7,6 +7,8 @@ export const ATENCION = {
   short: 'Mini-curso: técnicas concretas para enfocar la atención, organizarte y dejar de posponer.',
   cover: '/Atencion-bajo-control-logo.webp',
   author: 'Varkanis',
+  // Planned length: the chapter openers show it as a bar before every chapter is written.
+  chapters: 7,
   price: { amount: '3', currency: '$' },
   details: ['Mini-curso en tarjetas', 'Se lee en tu cuenta', 'Acceso permanente'],
 };

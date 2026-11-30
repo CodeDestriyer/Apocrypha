@@ -2025,12 +2025,25 @@
   to { opacity: 0.7; transform: none; }
 }
 @keyframes cv-ch-rule { to { transform: scaleX(1); } }
+.cv-ch-bar { display: flex; gap: 6px; width: 100%; margin-top: 18px; }
+.cv-ch-bar span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.22;
+  transform-origin: left;
+}
+.cv-ch-bar span.is-on { opacity: 1; }
+.cv-card.is-active .cv-ch-bar span { animation: cv-ch-seg 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(0.7s + var(--i) * 0.06s) both; }
+@keyframes cv-ch-seg { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .cv-ch-num, .cv-ch-title span { opacity: 1; }
   .cv-ch-label { opacity: 0.7; }
   .cv-ch-rule { transform: none; }
   .cv-card.is-active .cv-ch-num, .cv-card.is-active .cv-ch-label,
-  .cv-card.is-active .cv-ch-rule, .cv-card.is-active .cv-ch-title span { animation: none; }
+  .cv-card.is-active .cv-ch-rule, .cv-card.is-active .cv-ch-title span,
+  .cv-card.is-active .cv-ch-bar span { animation: none; }
 }
 
 .cv-tag {

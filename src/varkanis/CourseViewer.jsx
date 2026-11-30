@@ -105,6 +105,13 @@ export function Card({ card, courseId, t, onClose, onNext }) {
               <span key={i} style={{ '--i': i }}>{w} </span>
             ))}
           </h2>
+          {card.total > 1 && (
+            <div className="cv-ch-bar" aria-label={`${card.n} / ${card.total}`}>
+              {Array.from({ length: card.total }, (_, i) => (
+                <span key={i} className={i < card.n ? 'is-on' : ''} style={{ '--i': i }} />
+              ))}
+            </div>
+          )}
         </div>
       );
     case 'big':
@@ -241,15 +248,17 @@ export default function CourseViewer({ course, onClose, preview }) {
     if (!content) return [];
     const out = [];
     let auto = 0;
-    (content.chapters ?? []).forEach((ch, ci) => {
-      out.push({ card: { type: 'chapter', n: ci + 1, title: ch.title }, chapter: ch.title, auto: 0 });
+    const chapters = content.chapters ?? [];
+    const total = Math.max(course.chapters ?? 0, chapters.length);
+    chapters.forEach((ch, ci) => {
+      out.push({ card: { type: 'chapter', n: ci + 1, total, title: ch.title }, chapter: ch.title, auto: 0 });
       (ch.cards ?? []).forEach((card, i) => {
         out.push({ card, key: card.id ?? `${ci}.${i}`, chapter: ch.title, auto: auto++ });
       });
     });
     out.push({ card: { type: 'end' }, auto: 0 });
     return out;
-  }, [content]);
+  }, [content, course.chapters]);
 
   const go = (i, smooth = true) => {
     const el = scrollerRef.current;
