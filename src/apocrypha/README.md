@@ -16,12 +16,19 @@ Modules:
   - `RulesSection.jsx` — Reglas: Spanish grammar rules in nested folders.
 - `SaludSection.jsx` — hub over Peso + Hábitos.
   - `PesoSection.jsx` / `weightChart.jsx` / `WeightRuler.jsx` — weight tracking.
-  - `HabitosSection.jsx` — quit-counters.
+  - `HabitosSection.jsx` — quit-counters. Habits marked Tareas are also put
+    on the daily task list (`habitTasks.js`, synced app-wide from `App.jsx`).
 - `FinanzasSection.jsx` — account balances in EUR.
 - `ConocimientoSection.jsx` — the personal knowledge base: a tagged
   Zettelkasten of flat, atomic notes, no folders. A SEPARATE section from Reglas on purpose: the
   two hold different material and are free to diverge in layout, copy and
   features. Neither is expected to keep in step with the other.
+- `PizarraSection.jsx` — Pizarras: Miro-style whiteboards (list of boards; each
+  opens full-screen in `board/BoardEditor.jsx`). Stored in the `boards` table,
+  not on the profile. Editing is desktop-only; narrow screens get pan/zoom view.
+  - `board/model.js` — document format and item factories.
+  - `board/geometry.js` — outlines, connector routing, resize, smart guides.
+  - `board/items.jsx` / `board/chrome.jsx` — item renderers / toolbars.
 - `BodySection.jsx` — Cuerpo tab: built and routable, but no nav entry points
   to it right now (see the commented-out entry in `CharacterPage.jsx`).
 - `SubPage.jsx` — shared header/back chrome for the sub-screens above.

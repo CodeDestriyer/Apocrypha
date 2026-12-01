@@ -152,6 +152,15 @@ Double tap on the author photo (top right) opens `#panel` — only for users in
   structure stay in code. Paths are positional — reordering items in data.js
   shifts saved overrides.
 
+## Pizarras (Héroe › Pizarras)
+
+Miro-style whiteboards, `src/apocrypha/PizarraSection.jsx` + `src/apocrypha/board/`.
+Own table `public.boards` (`data` jsonb = `{ v, items }`, owner-only RLS), not a
+profiles column — the profile row is rewritten whole on every save. Item shapes
+are documented at the top of `board/model.js`. Autosaves ~0.7s after a change;
+the camera per board lives in localStorage. Editing needs ≥1024px; narrower
+screens get a read-only pan/pinch view.
+
 ## Profile data / Supabase note
 
 User profiles (stats, skills, goals, etc.) are stored in Supabase. `DEFAULT_STATS` in `src/supabase.js` only applies on profile **creation** — changing labels there does not update existing rows. `loadProfile()` runs a `reconcileStats()` migration on read that normalizes existing profiles to current defaults (preserving values by position). When renaming/reordering stats, update `DEFAULT_STATS` and the migration handles the rest on next page load.

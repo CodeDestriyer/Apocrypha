@@ -8,10 +8,12 @@ import IdiomasSection from './apocrypha/IdiomasSection.jsx';
 import CardsSection from './apocrypha/CardsSection.jsx';
 import RulesSection from './apocrypha/RulesSection.jsx';
 import ConocimientoSection from './apocrypha/ConocimientoSection.jsx';
+import PizarraSection from './apocrypha/PizarraSection.jsx';
 import SaludSection from './apocrypha/SaludSection.jsx';
 import PesoSection from './apocrypha/PesoSection.jsx';
 import HabitosSection from './apocrypha/HabitosSection.jsx';
 import TareasSection from './apocrypha/TareasSection.jsx';
+import { useHabitTaskSync } from './apocrypha/habitTasks.js';
 import FinanzasSection from './apocrypha/FinanzasSection.jsx';
 import BodySection from './apocrypha/BodySection.jsx';
 import LoginScreen from './LoginScreen.jsx';
@@ -144,6 +146,7 @@ function Shell() {
   const GATE_ENABLED = false;
   const inApp = useMemo(() => isInAppBrowser(), []);
   const gated = GATE_ENABLED && inApp && !bypassGate;
+  useHabitTaskSync(status === 'ready');
 
   useEffect(() => {
     // Clear the splash stuck-recovery timer once we render real content —
@@ -210,6 +213,7 @@ function Shell() {
             {view === 'cards' && <CardsSection rootOnBack={() => setView('home')} />}
             {view === 'reglas' && <RulesSection rootOnBack={() => setView('home')} />}
             {view === 'conocimiento' && <ConocimientoSection rootOnBack={() => setView('home')} />}
+            {view === 'pizarras' && <PizarraSection rootOnBack={() => setView('home')} />}
             {view === 'peso' && <PesoSection rootOnBack={() => setView('home')} />}
             {view === 'habitos' && <HabitosSection rootOnBack={() => setView('home')} />}
             {view === 'tareas' && <TareasSection rootOnBack={() => setView('home')} />}
@@ -232,6 +236,8 @@ function Shell() {
             ? <RulesSection rootOnBack={() => setView('home')} />
             : view === 'conocimiento'
             ? <ConocimientoSection rootOnBack={() => setView('home')} />
+            : view === 'pizarras'
+            ? <PizarraSection rootOnBack={() => setView('home')} />
             : view === 'salud'
             ? <SaludSection rootOnBack={() => setView('home')} />
             : view === 'peso'
@@ -264,7 +270,7 @@ function DesktopSidebar({ view, setView }) {
   const [openGroup, setOpenGroup] = useState(
     view === 'cards' || view === 'reglas' ? 'idiomas'
       : (view === 'peso' || view === 'habitos') ? 'salud'
-      : (view === 'finanzas' || view === 'conocimiento') ? 'heroe'
+      : (view === 'finanzas' || view === 'conocimiento' || view === 'pizarras') ? 'heroe'
       : null
   );
   const heroeOpen = openGroup === 'heroe';
@@ -284,7 +290,7 @@ function DesktopSidebar({ view, setView }) {
             Español reveals Tarjetas. */}
         <div className={`desktop-nav-group ${heroeOpen ? 'open' : ''}`}>
           <button
-            className={`desktop-nav-item desktop-nav-parent ${(view === 'home' || view === 'finanzas' || view === 'conocimiento') ? 'active-parent' : ''}`}
+            className={`desktop-nav-item desktop-nav-parent ${(view === 'home' || view === 'finanzas' || view === 'conocimiento' || view === 'pizarras') ? 'active-parent' : ''}`}
             onClick={() => { setView('home'); toggleGroup('heroe'); }}
             aria-expanded={heroeOpen}
           >
@@ -307,6 +313,13 @@ function DesktopSidebar({ view, setView }) {
               >
                 <span className="desktop-nav-icon">◆</span>
                 <span>{t('nav.conocimiento')}</span>
+              </button>
+              <button
+                className={`desktop-nav-item desktop-subnav-item ${view === 'pizarras' ? 'active' : ''}`}
+                onClick={() => setView('pizarras')}
+              >
+                <span className="desktop-nav-icon">▦</span>
+                <span>{t('nav.pizarras')}</span>
               </button>
             </div>
           )}
