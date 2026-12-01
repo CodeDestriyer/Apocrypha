@@ -105,13 +105,6 @@ export function Card({ card, courseId, t, onClose, onNext }) {
               <span key={i} style={{ '--i': i }}>{w} </span>
             ))}
           </h2>
-          {card.total > 1 && (
-            <div className="cv-ch-bar" aria-label={`${card.n} / ${card.total}`}>
-              {Array.from({ length: card.total }, (_, i) => (
-                <span key={i} className={i < card.n ? 'is-on' : ''} style={{ '--i': i }} />
-              ))}
-            </div>
-          )}
         </div>
       );
     case 'big':
@@ -173,6 +166,24 @@ export function Card({ card, courseId, t, onClose, onNext }) {
   }
 }
 
+// Story-style segments on a chapter opener: the finished chapters fill in one
+// after another, then the fill runs on into the current one.
+function ChapterBar({ n, total }) {
+  return (
+    <div className="cv-chbar" role="img" aria-label={`${n} / ${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className={`cv-chbar-seg${i < n - 1 ? ' is-done' : i === n - 1 ? ' is-now' : ''}`}
+          style={{ '--i': i }}
+        >
+          <i />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // One full-screen card: background (colour or image) + centered content.
 // Shared with the panel preview.
 export function Slide({ card, autoIndex, courseId, t, onClose, onNext, active = true, className = '', children, ...rest }) {
@@ -195,6 +206,7 @@ export function Slide({ card, autoIndex, courseId, t, onClose, onNext, active = 
       {...rest}
     >
       {!inline && media}
+      {card.type === 'chapter' && card.total > 1 && <ChapterBar n={card.n} total={card.total} />}
       <div className="cv-inner">
         <Card card={card} courseId={courseId} t={t} onClose={onClose} onNext={onNext} />
         {inline && media}
@@ -392,7 +404,7 @@ export default function CourseViewer({ course, onClose, preview }) {
   // Into the landing root, like the PDF reader: escapes the per-section
   // stacking contexts but keeps the CSS variables.
   return createPortal(
-    <div className={`cv-overlay${light ? ' is-light' : ''}`} role="dialog" aria-modal="true" aria-label={course.title}>
+    <div className={`cv-overlay${light ? ' is-light' : ''}${current?.card.type === 'chapter' ? ' on-chapter' : ''}`} role="dialog" aria-modal="true" aria-label={course.title}>
       <div className="cv-top">
         <button className="cv-icon" type="button" onClick={onClose} aria-label={t('test.close')}>
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>

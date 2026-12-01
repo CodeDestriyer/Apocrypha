@@ -2025,25 +2025,98 @@
   to { opacity: 0.7; transform: none; }
 }
 @keyframes cv-ch-rule { to { transform: scaleX(1); } }
-.cv-ch-bar { display: flex; gap: 6px; width: 100%; margin-top: 18px; }
-.cv-ch-bar span {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: currentColor;
-  opacity: 0.22;
-  transform-origin: left;
-}
-.cv-ch-bar span.is-on { opacity: 1; }
-.cv-card.is-active .cv-ch-bar span { animation: cv-ch-seg 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(0.7s + var(--i) * 0.06s) both; }
-@keyframes cv-ch-seg { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .cv-ch-num, .cv-ch-title span { opacity: 1; }
   .cv-ch-label { opacity: 0.7; }
   .cv-ch-rule { transform: none; }
   .cv-card.is-active .cv-ch-num, .cv-card.is-active .cv-ch-label,
-  .cv-card.is-active .cv-ch-rule, .cv-card.is-active .cv-ch-title span,
-  .cv-card.is-active .cv-ch-bar span { animation: none; }
+  .cv-card.is-active .cv-ch-rule, .cv-card.is-active .cv-ch-title span { animation: none; }
+}
+
+/* Chapter bar. Done segments fill in a quick linear relay, so it reads as one
+   stream; the current one takes the hand-off and fills slower, with a glowing
+   head, then keeps a glint running over it. */
+.cv-chbar {
+  position: absolute;
+  z-index: 3;
+  top: max(8px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+  --relay: 0.16s;
+}
+.cv-chbar-seg {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+.cv-chbar-seg i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: currentColor;
+  overflow: hidden;
+}
+.cv-card.is-active .cv-chbar-seg.is-done i {
+  animation: cv-chbar-fill var(--relay) linear calc(0.2s + var(--i) * var(--relay)) both;
+}
+.cv-card.is-active .cv-chbar-seg.is-now i {
+  overflow: visible;
+  animation: cv-chbar-fill 1.3s cubic-bezier(0.3, 0, 0.2, 1) calc(0.2s + var(--i) * var(--relay)) both;
+}
+/* Glowing head, riding the leading edge while it fills. */
+.cv-chbar-seg.is-now i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px 2px currentColor;
+  transform: translateY(-50%) scale(0);
+}
+.cv-card.is-active .cv-chbar-seg.is-now i::after {
+  animation: cv-chbar-head 1.3s cubic-bezier(0.3, 0, 0.2, 1) calc(0.2s + var(--i) * var(--relay)) both;
+}
+/* Glint, once it's full. */
+.cv-chbar-seg.is-now i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent 30%, color-mix(in srgb, var(--bg) 60%, transparent) 50%, transparent 70%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 150% 0;
+}
+.cv-card.is-active .cv-chbar-seg.is-now i::before {
+  animation: cv-chbar-glint 2.6s ease-in-out calc(1.6s + var(--i) * var(--relay)) infinite;
+}
+@keyframes cv-chbar-fill { from { width: 0; } to { width: 100%; } }
+@keyframes cv-chbar-head {
+  0% { transform: translateY(-50%) scale(0); opacity: 1; }
+  15% { transform: translateY(-50%) scale(1); }
+  80% { transform: translateY(-50%) scale(1); opacity: 1; }
+  100% { transform: translateY(-50%) scale(0.3); opacity: 0; }
+}
+@keyframes cv-chbar-glint {
+  0% { background-position: 150% 0; }
+  60%, 100% { background-position: -50% 0; }
+}
+/* The top icons step down to make room for it. */
+.cv-top { transition: padding-top 0.3s ease; }
+.cv-overlay.on-chapter .cv-top { padding-top: calc(max(8px, env(safe-area-inset-top)) + 9px); }
+@media (prefers-reduced-motion: reduce) {
+  .cv-chbar-seg.is-done i, .cv-chbar-seg.is-now i { width: 100%; }
+  .cv-card.is-active .cv-chbar-seg i,
+  .cv-card.is-active .cv-chbar-seg i::before,
+  .cv-card.is-active .cv-chbar-seg i::after { animation: none; }
 }
 
 .cv-tag {
