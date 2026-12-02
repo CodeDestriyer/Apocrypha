@@ -12,7 +12,7 @@ import NetworkStrip from './NetworkStrip.jsx';
 import { BOOK_PAGE } from './books.js';
 import Book3D from './Book3D.jsx';
 import { hasPurchase, bookUrl, openCheckout, waitForPurchase, isForSale } from './purchase.js';
-import { CARD_COURSES } from './products.js';
+import { CARD_COURSES, MENTES } from './products.js';
 import CourseViewer from './CourseViewer.jsx';
 import Panel from './Panel.jsx';
 import TakeView from './TakeView.jsx';
@@ -38,18 +38,7 @@ const VIEWS = ['home', 'tests', 'courses', 'libro', 'panel', ...CARD_COURSES.map
 // Face strip under the header, off for now.
 const SHOW_PEOPLE = false;
 
-const COURSES = [
-  {
-    id: 'mentes-bajo-control',
-    title: 'Manipulación Social Nivel 1',
-    short: 'Cómo se manipula a las masas y cómo no caer.',
-    logo: '/varkanis-libro-mentes-bajo-control.jpg',
-    author: 'Varkanis',
-    price: { amount: '5,30', currency: '$' },
-    // Shown before the buy button: what the money actually gets you.
-    details: ['45 páginas', 'PDF, se lee en tu cuenta', 'Acceso permanente'],
-  },
-];
+const COURSES = [MENTES];
 
 function BuyPanel({ course, authed, onRegister, onOwned }) {
   const { t } = useStrings();

@@ -80,19 +80,27 @@ function RegisterCta({ onRegister }) {
   );
 }
 
+const BAND_OF = { [ADHD.id]: scoreAdhd, [SILICON_MIND.id]: scoreSilicon, [PSYCH_AGE.id]: scorePsychAge };
+
+function pickUpsell(test, answers) {
+  return test.upsell?.find((u) => !u.bands || u.bands.includes(BAND_OF[test.id]?.(test, answers).band))?.product ?? null;
+}
+
 function UpsellCard({ product, onOpen }) {
   const { t } = useStrings();
   const forSale = isForSale(product.id);
+  const book = product.kind === 'book';
+  const name = product.name ?? product.title;
   return (
     <section className="test-upsell">
-      <span className="test-upsell-kicker">Curso recomendado</span>
+      <span className="test-upsell-kicker">{t(book ? 'upsell.book' : 'upsell.course')}</span>
       <div className="test-upsell-row">
-        <img className="test-upsell-cover" src={product.cover} alt={product.title} />
+        <img className="test-upsell-cover" src={product.cover ?? product.logo} alt={name} />
         <div className="test-upsell-body">
-          <strong className="test-upsell-title">{product.title}</strong>
+          <strong className="test-upsell-title">{name}</strong>
           <span className="test-upsell-short">{product.short}</span>
           <button className="promo-cta-btn test-upsell-btn" type="button" disabled={!forSale} onClick={() => onOpen(product.view)}>
-            {product.price.currency}{product.price.amount} · {forSale ? t('course.view') : t('course.soon')}
+            {product.price.currency}{product.price.amount} · {forSale ? t(book ? 'book.view' : 'course.view') : t('course.soon')}
           </button>
         </div>
       </div>
@@ -394,7 +402,7 @@ export default function TestRunner({ test, onClose, onRegister, onSaveResult, on
   };
 
   const item = test.items[index];
-  const upsell = submitted && test.upsell?.bands.includes(scoreAdhd(test, answers).band) ? test.upsell : null;
+  const upsell = submitted ? pickUpsell(test, answers) : null;
 
   return (
     <div className="test-overlay" role="dialog" aria-modal="true">
@@ -503,7 +511,7 @@ export default function TestRunner({ test, onClose, onRegister, onSaveResult, on
             </div>
           )}
         </div>
-        {revealed && upsell && <UpsellCard product={upsell.product} onOpen={onOpenProduct} />}
+        {revealed && upsell && <UpsellCard product={upsell} onOpen={onOpenProduct} />}
       </div>
     </div>
   );

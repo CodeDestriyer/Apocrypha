@@ -1,4 +1,4 @@
-import { ATENCION } from '../products.js';
+import { ATENCION, MENTES } from '../products.js';
 
 // ADHD self-report screening. 18 items, 3-point scale. Adapted from WHO ASRS v1.1 /
 // DSM-5 ADHD symptom list. Educational use only.
@@ -64,8 +64,9 @@ export const ADHD = {
     mid: 'Hay señales de falta de atención o impulsividad, posiblemente vinculadas al estrés o al cansancio.',
     high: 'Síntomas marcados. Conviene consultar a un especialista.',
   },
-  // Product card shown instead of the "Listo" button on these bands.
-  upsell: { bands: ['mid', 'high'], product: ATENCION },
+  // Product card shown instead of the "Listo" button: first entry whose bands
+  // include the result (no bands = any result).
+  upsell: [{ bands: ['mid', 'high'], product: ATENCION }, { product: MENTES }],
 };
 
 // Dark Triad self-report. 18 items, 5-point agree-disagree scale (0..4),
@@ -150,6 +151,7 @@ export const DARK_TRIAD = {
       high: 'Los frenos apenas responden. El riesgo te tienta, la culpa calla y los obstáculos se retiran sin titubear.',
     },
   },
+  upsell: [{ product: MENTES }],
 };
 
 // Personality archetypes — 24 items, 5-point agree scale (0..4), grouped into
@@ -224,6 +226,7 @@ export const ARCHETYPE_TEST = {
   ],
   archetypes: ARCHETYPES,
   descriptions: ARCHETYPE_DESC,
+  upsell: [{ product: MENTES }],
 };
 
 // Psychological age — 20 single-choice items. Each option carries points:
@@ -415,6 +418,7 @@ export const PSYCH_AGE = {
     critical: 'El estándar de oro del pragmático. Entiendes el valor de los recursos y el tiempo, construyes límites personales y sabes desconectar las emociones por el bien de la tarea. Aparecen momentos de agotamiento por el intento férreo de controlarlo todo.',
     stoic: 'El máximo nivel de autonomía frente a la opinión social y el ruido externo. Una relación filosófica y fría con el caos, la muerte y los errores. El locus de control está por completo dentro. El posible inconveniente es una aislamiento emocional excesivo (alexitimia).',
   },
+  upsell: [{ product: MENTES }],
 };
 
 // Autism-spectrum / "Silicon Mind" self-report — 30 single-choice items.
@@ -686,6 +690,7 @@ export const SILICON_MIND = {
     adapted: 'Tienes una fuerte vena racional y capacidad sistémica. Valoras el orden y la lógica, pero mantienes la capacidad de "ponerte la máscara" social cuando el negocio lo requiere. Eres el puente entre el caos humano y los sistemas puros.',
     silicon: 'Tu mente opera con la precisión de un procesador de última generación. Los sesgos emocionales y las sutilezas sociales inútiles están desactivados por defecto. Tienes una tolerancia al ruido bajísima y un potencial de hiperenfoque masivo. Eres un arquitecto nativo de sistemas, aunque los humanos a veces te parezcan NPC mal programados.',
   },
+  upsell: [{ product: ATENCION }],
 };
 
 // Hosted elsewhere: the card links out instead of opening TestRunner.
