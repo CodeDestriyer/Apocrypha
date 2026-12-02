@@ -501,15 +501,15 @@ export default function TestRunner({ test, onClose, onRegister, onSaveResult, on
                 <SiliconResult test={test} answers={answers} onClose={onClose} onRestart={restart} />
               )}
               <RegisterCta onRegister={onRegister} />
-              <div className="test-done-row">
-                <button className="test-submit" onClick={onClose}>
-                  {t('test.done')}
-                </button>
-              </div>
             </div>
           )}
         </div>
         {revealed && upsell && <UpsellCard product={upsell} onOpen={onOpenProduct} />}
+        {revealed && (
+          <button className="test-submit test-done-btn" type="button" onClick={onClose}>
+            {t('test.done')}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -996,7 +996,15 @@
 .qcard-nav-result { padding: 12px 24px; }
 
 .test-submit:disabled { opacity: 0.4; cursor: not-allowed; }
-.test-done-row { display: flex; justify-content: center; margin-top: 20px; }
+.test-done-btn {
+  width: 100%;
+  padding: 15px 22px;
+  background: var(--accent);
+  border-color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+.test-done-btn:hover { background: #561b0e; }
 
 /* ── Results ───────────────────────────────────────────────── */
 
