@@ -64,7 +64,7 @@ export const ADHD = {
     mid: 'Hay señales de falta de atención o impulsividad, posiblemente vinculadas al estrés o al cansancio.',
     high: 'Síntomas marcados. Conviene consultar a un especialista.',
   },
-  // Product card shown instead of the "Listo" button: first entry whose bands
+  // Product card under the result: first entry whose bands
   // include the result (no bands = any result).
   upsell: [{ bands: ['mid', 'high'], product: ATENCION }, { product: MENTES }],
 };
