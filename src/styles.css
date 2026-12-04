@@ -4405,7 +4405,7 @@ body {
 .peso-week-delta--empty { color: var(--gold-dim); }
 .peso-week-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wine); }
 
-/* ── Salud › Hábitos: quit-counter cards ─────────────────────── */
+/* ── Salud › Ascesis: quit-counter cards ─────────────────────── */
 .habitos { display: flex; flex-direction: column; gap: 14px; }
 .habitos-topbar { display: flex; justify-content: flex-end; }
 .habitos-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

@@ -34,7 +34,7 @@ const fmtPrecedent = (iso) => {
   } catch { return iso; }
 };
 
-// "Hábitos" (Salud › Hábitos) — a quit-counter. Each entry counts up live from
+// "Ascesis" (Salud › Ascesis) — a quit-counter. Each entry counts up live from
 // the moment you started (or last relapsed); a relapse resets the clock. Each
 // habit carries an optional mark (Nutrición / Descanso / Tareas / Otros) that
 // groups and colours the list; Tareas habits are also handed out daily as tasks

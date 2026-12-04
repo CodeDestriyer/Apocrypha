@@ -6,7 +6,7 @@ import HabitosSection from './HabitosSection.jsx';
 import SubPage from './SubPage.jsx';
 
 // "Salud" — a top-level hub grouping health tools: Peso (weight tracking) and
-// Hábitos (quit-counters). Mirrors the Idiomas hub: on mobile this shows a
+// Ascesis (quit-counters). Mirrors the Idiomas hub: on mobile this shows a
 // landing menu; on desktop the sidebar expands to the same children.
 const _SS_KEY = 'lr.salud.sub.v1';
 const _initSub = (() => {

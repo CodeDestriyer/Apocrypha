@@ -1,4 +1,4 @@
-// Marks for Hábitos — a small, optional category on each quit-counter. Unlike
+// Marks for Ascesis — a small, optional category on each quit-counter. Unlike
 // Tareas types these carry no done/missed state (habits just count days); the
 // mark only groups and colours the list. Shapes are deliberately different from
 // the Tareas set (square/triangle/circle/star) and chosen to fit their meaning:

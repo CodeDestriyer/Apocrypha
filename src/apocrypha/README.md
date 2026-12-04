@@ -14,7 +14,7 @@ Modules:
 - `IdiomasSection.jsx` — hub over Tarjetas + Reglas.
   - `CardsSection.jsx` — flashcard decks (Leitner boxes, weighted draw).
   - `RulesSection.jsx` — Reglas: Spanish grammar rules in nested folders.
-- `SaludSection.jsx` — hub over Peso + Hábitos.
+- `SaludSection.jsx` — hub over Peso + Ascesis.
   - `PesoSection.jsx` / `weightChart.jsx` / `WeightRuler.jsx` — weight tracking.
   - `HabitosSection.jsx` — quit-counters. Habits marked Tareas are also put
     on the daily task list (`habitTasks.js`, synced app-wide from `App.jsx`).

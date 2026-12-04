@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { TASK_TYPES, DEFAULT_TYPE, todayISO, shiftISO, taskDay } from './taskTypes.jsx';
 
-// Hábitos marked "Tareas" are daily to-dos: each one is put on today's and
+// Ascesis marked "Tareas" are daily to-dos: each one is put on today's and
 // tomorrow's Tareas list as an ordinary task linked back by `habitId`.
 // `habit.taskUntil` is the last day already handed out, so a task deleted in
 // Tareas isn't put back. Task ids derive from habit + day, so two devices
@@ -39,7 +39,7 @@ function planHabitTasks(habits, tasks, today) {
   return added.length ? { habits: nextHabits, tasks: [...tasks, ...added] } : { habits: nextHabits };
 }
 
-// Runs for the whole app (not just while Hábitos is open) and again when the
+// Runs for the whole app (not just while Ascesis is open) and again when the
 // date rolls over with the app left open.
 export function useHabitTaskSync(enabled) {
   const { profile, update } = useProfile();
