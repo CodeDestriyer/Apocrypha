@@ -15,7 +15,6 @@ import HabitosSection from './apocrypha/HabitosSection.jsx';
 import TareasSection from './apocrypha/TareasSection.jsx';
 import { useHabitTaskSync } from './apocrypha/habitTasks.js';
 import FinanzasSection from './apocrypha/FinanzasSection.jsx';
-import BodySection from './apocrypha/BodySection.jsx';
 import LoginScreen from './LoginScreen.jsx';
 import { isInAppBrowser } from './inAppBrowser.js';
 import { markOwnerDevice } from './analytics.js';
@@ -220,7 +219,6 @@ function Shell() {
             {view === 'finanzas' && <FinanzasSection rootOnBack={() => setView('home')} />}
             {view === 'salud' && <SaludSection rootOnBack={() => setView('home')} />}
             {view === 'idiomas' && <IdiomasSection rootOnBack={() => setView('home')} />}
-            {view === 'body' && <BodySection rootOnBack={() => setView('home')} />}
           </main>
         </div>
       );
@@ -248,8 +246,6 @@ function Shell() {
             ? <TareasSection rootOnBack={() => setView('home')} />
             : view === 'finanzas'
             ? <FinanzasSection rootOnBack={() => setView('home')} />
-            : view === 'body'
-            ? <BodySection rootOnBack={() => setView('home')} />
             : <CharacterPage onNavigate={setView} showNav={true} onExit={isPwa ? null : () => setShowApp(false)} />
           }
         </div>
@@ -392,7 +388,6 @@ function DesktopSidebar({ view, setView }) {
             </div>
           )}
         </div>
-        {/* Cuerpo (Body) tab hidden for now — re-add this button to bring it back. */}
       </nav>
 
       <div className="desktop-sidebar-footer">

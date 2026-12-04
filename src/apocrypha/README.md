@@ -29,8 +29,6 @@ Modules:
   - `board/model.js` — document format and item factories.
   - `board/geometry.js` — outlines, connector routing, resize, smart guides.
   - `board/items.jsx` / `board/chrome.jsx` — item renderers / toolbars.
-- `BodySection.jsx` — Cuerpo tab: built and routable, but no nav entry points
-  to it right now (see the commented-out entry in `CharacterPage.jsx`).
 - `SubPage.jsx` — shared header/back chrome for the sub-screens above.
 
 Shared between the two notes sections — narrow, generic pieces only, none of

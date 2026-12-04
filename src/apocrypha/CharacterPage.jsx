@@ -25,12 +25,6 @@ const NAV = [
   } },
   { id: 'pizarras', labelKey: 'nav.pizarras', icon: '▦', summary: () => '—' },
   { id: 'salud', labelKey: 'nav.salud', icon: '✚', summary: () => '—' },
-  // Cuerpo (Body) tab is built (see App.jsx / BodySection.jsx) but hidden for
-  // now — no nav entry points to it. Re-add this to bring it back:
-  // { id: 'body', labelKey: 'nav.body', icon: '⚖', summary: (p) => {
-  //   const log = Array.isArray(p.weight_log) ? p.weight_log : [];
-  //   return log.length ? `${log[0].weight} kg` : '—';
-  // } },
 ];
 const NAV_BY_ID = Object.fromEntries(NAV.map((n) => [n.id, n]));
 const DEFAULT_ORDER = NAV.map((n) => n.id);

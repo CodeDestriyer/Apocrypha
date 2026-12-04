@@ -72,7 +72,6 @@
 
 /* ── Shared primitives ─────────────────────────────────────── */
 
-.landing-eyebrow,
 .landing-test-count,
 .landing-test-author,
 .landing-test-empty,
@@ -147,13 +146,6 @@
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--ink);
-}
-.landing-domain {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--faint);
 }
 
 .landing-back {
@@ -861,7 +853,6 @@
   letter-spacing: -0.02em;
   color: var(--ink);
 }
-.test-sub { margin: 0; font-size: 14px; color: var(--muted); }
 .test-close,
 .test-modal-card .test-close {
   padding: 0 6px;
@@ -1458,13 +1449,6 @@
   letter-spacing: -0.02em;
   line-height: 1.15;
   color: var(--ink);
-}
-.promo-gate-text {
-  margin: 0 0 20px;
-  max-width: 52ch;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--muted);
 }
 .promo-cta-btn { padding: 14px 26px; font-size: 15px; }
 .promo-cta-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
