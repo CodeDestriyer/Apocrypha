@@ -3398,3 +3398,12 @@ body {
 .pizarra-date { margin-left: auto; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
 .pizarra-gear { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
 .pizarra-rename { display: block; width: calc(100% - 62px); margin: 10px 52px 10px 10px; }
+.pizarra-card.drop-over { border-color: var(--wine); box-shadow: 0 0 0 2px rgba(110, 36, 19, 0.25); }
+.pizarra-folder-icon { flex: none; color: var(--wine); }
+.pizarra-open[draggable="true"] { -webkit-user-drag: element; }
+.cards-gear-item.is-current { color: var(--text-dim); cursor: default; }
+.cards-gear-item.is-current:hover { background: transparent; }
+.sub-header:has(.pizarra-head-actions) { grid-template-columns: 80px 1fr 80px; }
+.pizarra-head-actions { display: flex; gap: 6px; justify-self: end; }
+.sub-header .search-add-btn--ghost { background: transparent; color: var(--wine); }
+.sub-header .search-add-btn--ghost:hover { background: rgba(110, 36, 19, 0.08); }

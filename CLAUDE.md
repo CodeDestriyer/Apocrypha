@@ -161,6 +161,11 @@ are documented at the top of `board/model.js`. Autosaves ~0.7s after a change;
 the camera per board lives in localStorage. Editing needs ≥1024px; narrower
 screens get a read-only pan/pinch view.
 
+One level of folders (`public.board_folders`; `boards.folder_id`, FK on delete
+set null, so deleting a folder drops its boards to the root). Boards and folders
+both have `pinned` — pinned items head their own list. Pin/move go through
+`setBoardMeta()`, which doesn't bump `updated_at`.
+
 ## Profile data / Supabase note
 
 User profiles (stats, skills, goals, etc.) are stored in Supabase. `DEFAULT_STATS` in `src/supabase.js` only applies on profile **creation** — changing labels there does not update existing rows. `loadProfile()` runs a `reconcileStats()` migration on read that normalizes existing profiles to current defaults (preserving values by position). When renaming/reordering stats, update `DEFAULT_STATS` and the migration handles the rest on next page load.
