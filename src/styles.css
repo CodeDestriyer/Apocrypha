@@ -3407,3 +3407,60 @@ body {
 .pizarra-head-actions { display: flex; gap: 6px; justify-self: end; }
 .sub-header .search-add-btn--ghost { background: transparent; color: var(--wine); }
 .sub-header .search-add-btn--ghost:hover { background: rgba(110, 36, 19, 0.08); }
+
+/* Tarjetas › Crecimiento — word-count growth chart */
+.cards-growth-btn {
+  justify-self: end;
+  width: 36px; height: 36px; border-radius: 8px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--cream); color: var(--wine);
+  cursor: pointer; transition: background 0.15s;
+}
+.cards-growth-btn:hover { background: #f2f2f2; color: var(--wine-deep); }
+
+.cgrowth { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cgrowth-stats { display: flex; align-items: baseline; gap: 18px; }
+.cgrowth-total { font-family: 'Cinzel', serif; font-size: 34px; color: var(--ink); line-height: 1; }
+.cgrowth-delta { font-size: 15px; color: var(--wine); font-variant-numeric: tabular-nums; }
+.cgrowth-delta span { color: var(--text-dim); font-size: 12px; margin-left: 2px; }
+
+.cgrowth-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.cgrowth-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cgrowth-chip {
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.25); background: var(--paper); color: var(--ink-soft);
+  font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+}
+.cgrowth-chip:hover { border-color: var(--wine); }
+.cgrowth-chip.is-active { background: var(--wine); border-color: var(--wine); color: var(--paper); }
+.cgrowth-range { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cgrowth-range-btn {
+  padding: 4px 10px; border: 0; background: var(--paper); color: var(--ink-soft);
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.cgrowth-range-btn + .cgrowth-range-btn { border-left: 1px solid var(--line); }
+.cgrowth-range-btn.is-active { background: var(--wine); color: var(--paper); }
+
+.cgrowth-chart {
+  position: relative; width: 100%; height: 300px;
+  border: 1.5px solid var(--gold-dim); border-radius: 10px;
+  background: var(--paper); box-shadow: var(--shadow);
+  touch-action: pan-y; user-select: none;
+}
+.cgrowth-chart svg { display: block; }
+.cgrowth-axis { font-family: 'Inter', 'EB Garamond', sans-serif; font-size: 10px; fill: var(--text-dim); }
+.cgrowth-grid { stroke: rgba(0, 0, 0, 0.08); stroke-width: 1; }
+.cgrowth-base { stroke: rgba(0, 0, 0, 0.25); stroke-width: 1; }
+.cgrowth-area { fill: rgba(110, 36, 19, 0.07); }
+.cgrowth-line { fill: none; stroke: var(--wine); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.cgrowth-dot { fill: var(--wine); stroke: var(--paper); stroke-width: 1.5; }
+.cgrowth-bar { fill: rgba(110, 36, 19, 0.45); }
+.cgrowth-bar.is-hover { fill: var(--wine); }
+.cgrowth-guide { stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; stroke-dasharray: 3 3; }
+.cgrowth-tip {
+  position: absolute; top: 8px; transform: translateX(-50%);
+  padding: 5px 9px; border-radius: 6px; pointer-events: none;
+  background: var(--ink); color: var(--paper);
+  font-size: 12px; line-height: 1.35; white-space: nowrap; text-align: center;
+}
+.cgrowth-tip-date { color: rgba(255, 255, 255, 0.7); font-size: 11px; }

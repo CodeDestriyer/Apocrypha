@@ -223,6 +223,8 @@ const DICT = {
   'cards.noTag': 'Sin etiqueta',
   'cards.filterTags': 'Filtrar por etiqueta',
   'cards.allDecks': 'Todos los mazos',
+  'cards.growth': 'Crecimiento',
+  'cards.growthAll': 'Todo',
   'btn.loginGoogle': 'Entrar con Google',
   'install.button': 'Instalar Apocrypha',
   'install.iosHint': 'Toca el botón Compartir de Safari y elige «Añadir a pantalla de inicio».',

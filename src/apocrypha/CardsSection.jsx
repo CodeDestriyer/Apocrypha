@@ -4,6 +4,7 @@ import { useStrings } from '../strings.jsx';
 import { uploadCardImage, deleteCardImage } from '../supabase.js';
 import SubPage from './SubPage.jsx';
 import TagInput from './tags.jsx';
+import CardsGrowth from './CardsGrowth.jsx';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -65,6 +66,7 @@ const _nav = {
   openDeckId: _ssInit.nav?.openDeckId ?? null,
   studyDeckId: _ssInit.nav?.studyDeckId ?? null,
   studyTag: _ssInit.nav?.studyTag ?? null,
+  growth: _ssInit.nav?.growth ?? false,
 };
 const _drafts = new Map(Object.entries(_ssInit.drafts ?? {}));
 const _study = new Map(Object.entries(_ssInit.study ?? {}));
@@ -90,6 +92,8 @@ export default function CardsSection({ rootOnBack }) {
   const setOpenDeckId = (v) => { _nav.openDeckId = v; _saveSS(); _setOpenDeckId(v); };
   const setStudyDeckId = (v) => { _nav.studyDeckId = v; _saveSS(); _setStudyDeckId(v); };
   const setStudyTag = (v) => { _nav.studyTag = v; _saveSS(); _setStudyTag(v); };
+  const [growth, _setGrowth] = useState(_nav.growth);
+  const setGrowth = (v) => { _nav.growth = v; _saveSS(); _setGrowth(v); };
   const startStudy = (id, tag = null) => { setStudyTag(tag); setStudyDeckId(id); };
   const endStudy = () => { setStudyDeckId(null); setStudyTag(null); };
   const [editingName, setEditingName] = useState(false);
@@ -119,7 +123,7 @@ export default function CardsSection({ rootOnBack }) {
   const addCard = (deckId, front, back, note, tags, image, synonyms) => {
     const f = front.trim(); const b = back.trim();
     if (!f || !b) return;
-    const card = { id: newId(), front: f, back: b, box: 1, due: todayISO(), interval: 0, ease: 2.5, reps: 0, lapses: 0 };
+    const card = { id: newId(), front: f, back: b, created: todayISO(), box: 1, due: todayISO(), interval: 0, ease: 2.5, reps: 0, lapses: 0 };
     if (note && note.trim()) card.note = note.trim();
     if (tags && tags.length) card.tags = tags;
     if (image) card.backImage = image;
@@ -243,9 +247,20 @@ export default function CardsSection({ rootOnBack }) {
         )}
       </div>
     );
+  } else if (growth) {
+    title = t('cards.growth');
+    onBack = () => setGrowth(false);
+    headerRight = null;
   } else {
     title = t('nav.cards');
     onBack = rootOnBack;
+    headerRight = (
+      <button className="cards-growth-btn" onClick={() => setGrowth(true)} aria-label={t('cards.growth')}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 20V13M12 20V8M18 20V4" />
+        </svg>
+      </button>
+    );
   }
 
   let body;
@@ -272,6 +287,8 @@ export default function CardsSection({ rootOnBack }) {
         t={t}
       />
     );
+  } else if (growth) {
+    body = <CardsGrowth decks={decks} />;
   } else {
     body = (
       <DeckList
