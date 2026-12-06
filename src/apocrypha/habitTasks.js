@@ -40,9 +40,10 @@ function planHabitTasks(habits, tasks, today) {
 }
 
 // Runs for the whole app (not just while Ascesis is open) and again when the
-// date rolls over with the app left open.
+// date rolls over with the app left open. Never on the cached boot copy: it can
+// be days old, and generating from it re-adds tasks the server already has.
 export function useHabitTaskSync(enabled) {
-  const { profile, update } = useProfile();
+  const { profile, update, stale } = useProfile();
   const [today, setToday] = useState(todayISO);
   useEffect(() => {
     const tick = () => setToday(todayISO());
@@ -51,7 +52,7 @@ export function useHabitTaskSync(enabled) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
   }, []);
 
-  const habits = enabled ? profile?.habits : null;
+  const habits = enabled && !stale ? profile?.habits : null;
   useEffect(() => {
     if (!arr(habits).some(isTaskHabit)) return;
     if (!planHabitTasks(arr(habits), arr(profile.tasks), today)) return;

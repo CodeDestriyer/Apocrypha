@@ -38,6 +38,8 @@ export function ProfileProvider({ children }) {
   const pendingPatch = useRef({});
   const currentUserId = useRef(bootCached ? bootUser.id : null);
   const staleRef = useRef(!!bootCached);
+  // Same flag as state, for effects that must not write from the cached copy.
+  const [stale, setStale] = useState(!!bootCached);
   const retryBootRef = useRef(() => {});
   // For the rule-column 3-way merge: `syncedRef` = last values confirmed synced
   // with the DB (the merge baseline); `latestRef` = this session's current
@@ -74,6 +76,7 @@ export function ProfileProvider({ children }) {
 
     const dropStale = () => {
       staleRef.current = false;
+      setStale(false);
       pendingPatch.current = {};
       clearCachedProfile();
     };
@@ -215,6 +218,7 @@ export function ProfileProvider({ children }) {
     }
     const keep = new Set(Object.keys(pending));
     staleRef.current = false;
+    setStale(false);
     syncedRef.current = base;
     writeCachedProfile(fresh);
     setProfile((curr) => {
@@ -371,7 +375,7 @@ export function ProfileProvider({ children }) {
   }, []);
 
   return (
-    <ProfileContext.Provider value={{ status, profile, error, defaultName, googleAvatar, submitName, update }}>
+    <ProfileContext.Provider value={{ status, profile, error, defaultName, googleAvatar, submitName, update, stale }}>
       {children}
     </ProfileContext.Provider>
   );

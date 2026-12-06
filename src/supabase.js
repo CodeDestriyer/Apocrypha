@@ -200,22 +200,38 @@ export async function deleteCardImage(url) {
 // absent from mine); local edits win for items this session still has; items
 // only another session has are kept.
 
+// Deep equality that ignores key order (jsonb hands keys back reordered).
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+}
+
 // 3-way merge of an array of objects with a stable `id` (rules, rule_groups).
-// This session's order and edits win: we keep `mine` as-is (so a local reorder
-// survives the save), then append only the items another session added — those
-// present in `theirs` but never in our synced baseline. Items in `base` but no
-// longer in `mine` were deleted here and stay gone.
+// This session's order and edits win: we keep `mine`'s order (so a local
+// reorder survives the save), then append only the items another session added
+// — those present in `theirs` but never in our synced baseline. Items in `base`
+// but no longer in `mine` were deleted here and stay gone. An item this session
+// never touched (still equal to its baseline) takes the live value, so a stale
+// copy can't revert another device's edit (e.g. a task ticked on the phone).
 export function mergeArrayById(base, mine, theirs) {
   base = Array.isArray(base) ? base : [];
   mine = Array.isArray(mine) ? mine : [];
   theirs = Array.isArray(theirs) ? theirs : [];
-  const baseIds = new Set(base.filter((x) => x && x.id != null).map((x) => x.id));
+  const byId = (arr) => new Map(arr.filter((x) => x && x.id != null).map((x) => [x.id, x]));
+  const baseMap = byId(base);
+  const theirsMap = byId(theirs);
+  const baseIds = new Set(baseMap.keys());
   const out = [];
   const placed = new Set();
-  // Mine's items and order win (covers local reorders, edits and additions).
   for (const x of mine) {
     if (!x || x.id == null || placed.has(x.id)) continue;
-    out.push(x);
+    const t = theirsMap.get(x.id);
+    const b = baseMap.get(x.id);
+    out.push(t && b && sameValue(x, b) ? t : x);
     placed.add(x.id);
   }
   // Append items only another session has: in theirs, not in mine, and never in
