@@ -1506,6 +1506,11 @@ function StudyView({ deck, studyKey, onGrade, t }) {
         >
           <div className="study-card-face study-card-front">{card.front}</div>
           <div className="study-card-face study-card-back">
+            {(card.tags?.length ?? 0) > 0 && (
+              <div className="study-card-tags">
+                {card.tags.map((tg) => <span key={tg}>#{tg}</span>)}
+              </div>
+            )}
             <div className="study-card-back-main">{card.back}</div>
             {(card.synonyms?.length ?? 0) > 0 && (
               <div className="study-card-syns">
