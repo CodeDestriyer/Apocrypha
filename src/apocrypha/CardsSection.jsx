@@ -26,20 +26,43 @@ const dueCountFor = (deck) => deck.cards.length;
 
 const cardHasTag = (card, tag) => (card.tags ?? []).includes(tag);
 
-// Synonyms of the front word (e.g. "empezar" → "comenzar", "iniciar"). Stored
-// on `card.synonyms` as free-text phrases with their original casing preserved
-// (multi-word phrases allowed, so space is NOT a separator — only commas and
-// newlines split). Deduped case-insensitively.
-const normSyn = (s) => String(s).trim().slice(0, 40);
-const parseSyns = (raw) =>
-  String(raw).split(/[,\n]+/).map(normSyn).filter(Boolean);
+// Synonyms of the back (Spanish) word, e.g. "empezar" → "comenzar". Stored on
+// `card.synonyms` with original casing, deduped case-insensitively.
 const addSyn = (list, raw) => {
-  const out = [...list];
-  for (const v of parseSyns(raw)) {
-    if (!out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
-  }
-  return out;
+  const v = String(raw).trim();
+  return !v || list.some((x) => x.toLowerCase() === v.toLowerCase()) ? list : [...list, v];
 };
+// Synonyms are symmetric: when card A lists B's word, B gets A's word back,
+// and dropping it from A drops it from B. Words are matched against the back
+// side, split on "/" ("por lo general / normalmente" is two words).
+const backParts = (card) =>
+  (card.back ?? '').split('/').map((w) => w.trim()).filter(Boolean);
+const linkSynonyms = (decks, card, prevSyns = []) => {
+  const lc = (x) => x.toLowerCase();
+  const now = (card.synonyms ?? []).map(lc);
+  const before = prevSyns.map(lc);
+  const added = new Set(now.filter((x) => !before.includes(x)));
+  const removed = new Set(before.filter((x) => !now.includes(x)));
+  if (!added.size && !removed.size) return decks;
+  const mine = backParts(card);
+  const mineLc = mine.map(lc);
+  return decks.map((d) => ({
+    ...d,
+    cards: d.cards.map((o) => {
+      if (o.id === card.id) return o;
+      const parts = backParts(o).map(lc);
+      let syns = o.synonyms ?? [];
+      if (parts.some((w) => added.has(w))) {
+        for (const w of mine) if (!parts.includes(lc(w))) syns = addSyn(syns, w);
+      }
+      if (parts.some((w) => removed.has(w))) {
+        syns = syns.filter((x) => !mineLc.includes(lc(x)));
+      }
+      return syns === (o.synonyms ?? []) ? o : { ...o, synonyms: syns };
+    }),
+  }));
+};
+
 const deckTagsOf = (deck) => {
   const set = new Set();
   for (const c of deck.cards) for (const tg of (c.tags ?? [])) set.add(tg);
@@ -128,9 +151,9 @@ export default function CardsSection({ rootOnBack }) {
     if (tags && tags.length) card.tags = tags;
     if (image) card.backImage = image;
     if (synonyms && synonyms.length) card.synonyms = synonyms;
-    setDecks((d) => d.map((x) => x.id === deckId
+    setDecks((d) => linkSynonyms(d.map((x) => x.id === deckId
       ? { ...x, cards: [...x.cards, card] }
-      : x));
+      : x), card));
   };
   const removeCard = (deckId, cardId) => {
     // Best-effort: drop the card's back-side image from storage before removing
@@ -141,14 +164,20 @@ export default function CardsSection({ rootOnBack }) {
       ? { ...x, cards: x.cards.filter((c) => c.id !== cardId) }
       : x));
   };
-  const updateCard = (deckId, cardId, patch) =>
-    setDecks((d) => d.map((x) => x.id === deckId
-      ? { ...x, cards: x.cards.map((c) => c.id === cardId ? { ...c, ...patch } : c) }
-      : x));
+  // Card ids are unique across decks, so the deck id isn't needed to find it.
+  const updateCard = (_deckId, cardId, patch) => updateCardAnywhere(cardId, patch);
   // Grade routing for the cross-deck ("all decks") study session: card ids are
   // unique, so patch the card wherever it lives without needing its deck id.
   const updateCardAnywhere = (cardId, patch) =>
-    setDecks((d) => d.map((x) => ({ ...x, cards: x.cards.map((c) => c.id === cardId ? { ...c, ...patch } : c) })));
+    setDecks((d) => {
+      let prev = null, next = null;
+      const out = d.map((x) => ({ ...x, cards: x.cards.map((c) => {
+        if (c.id !== cardId) return c;
+        prev = c; next = { ...c, ...patch };
+        return next;
+      }) }));
+      return next && 'synonyms' in patch ? linkSynonyms(out, next, prev.synonyms ?? []) : out;
+    });
   // Same idea for removal — used by the cross-deck search on the deck list.
   const removeCardAnywhere = (cardId) => {
     let gone = null;
@@ -164,15 +193,11 @@ export default function CardsSection({ rootOnBack }) {
     [decks],
   );
 
-  // Autocomplete pool for the synonym field: every word already in the
-  // collection (card fronts) plus every synonym typed before, across all decks.
-  // Filtered by what you're typing, like the search box.
+  // Synonym pool: every Spanish word in the collection (card backs, across all
+  // decks). Fronts are the native-language side.
   const allWords = useMemo(() => {
     const set = new Set();
-    for (const d of decks) for (const c of d.cards) {
-      if (c.front?.trim()) set.add(c.front.trim());
-      for (const s of (c.synonyms ?? [])) set.add(s);
-    }
+    for (const d of decks) for (const c of d.cards) for (const w of backParts(c)) set.add(w);
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [decks]);
 
@@ -825,7 +850,7 @@ function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, 
                 <label className="cards-field-label">{t('cards.synonyms')}</label>
                 <button className="cards-note-collapse" onClick={() => { setSynsOpen(false); setSynonyms([]); }} aria-label={t('cards.hide')} title={t('cards.hide')}>×</button>
               </div>
-              <SynonymInput syns={synonyms} onChange={setSynonyms} words={allWords} selfWord={front} t={t} />
+              <SynonymInput syns={synonyms} onChange={setSynonyms} words={allWords} selfWord={back} t={t} />
             </>
           )}
           {imageOpen && (
@@ -986,7 +1011,7 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, onTagClic
               <label className="cards-field-label">{t('cards.synonyms')}</label>
               <button className="cards-note-collapse" onClick={() => { setSynsOpen(false); setSynonyms([]); }} aria-label={t('cards.hide')} title={t('cards.hide')}>×</button>
             </div>
-            <SynonymInput syns={synonyms} onChange={setSynonyms} words={allWords} selfWord={front} t={t} />
+            <SynonymInput syns={synonyms} onChange={setSynonyms} words={allWords} selfWord={back} t={t} />
           </>
         )}
         {imageOpen && (
@@ -1076,31 +1101,34 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, onTagClic
   );
 }
 
-// Synonym chip editor. Like TagInput but for free-text phrases: multi-word
-// allowed, original casing kept, no '#'. The autocomplete filters the
+// Synonym chip editor. Like TagInput but picks only from words already in the
+// collection (multi-word allowed, original casing kept). The autocomplete filters the
 // collection's existing words (`words`) by what you're typing — the way the
 // search box narrows results — instead of showing every option up front. The
-// card's own front word is excluded so it can't be listed as its own synonym.
+// card's own back word is excluded so it can't be listed as its own synonym.
 function SynonymInput({ syns, onChange, words = [], selfWord = '', t }) {
   const [text, setText] = useState('');
-  const commit = (raw) => { onChange(addSyn(syns, raw)); setText(''); };
+  const commit = (w) => { onChange(addSyn(syns, w)); setText(''); };
   const removeAt = (i) => onChange(syns.filter((_, idx) => idx !== i));
+  const q = text.trim().toLowerCase();
+  const self = selfWord.split('/').map((w) => w.trim().toLowerCase());
+  const matches = q
+    ? words.filter((w) => {
+        const lw = w.toLowerCase();
+        return !self.includes(lw) && lw.includes(q) && !syns.some((s) => s.toLowerCase() === lw);
+      }).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)).slice(0, 8)
+    : [];
+  // Only words already in the collection: exact match wins, else the top hit.
+  const exact = matches.find((w) => w.toLowerCase() === q);
   const onKeyDown = (e) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
-      if (text.trim()) commit(text);
+      const pick = exact ?? matches[0];
+      if (pick) commit(pick);
     } else if (e.key === 'Backspace' && !text && syns.length) {
       removeAt(syns.length - 1);
     }
   };
-  const q = text.trim().toLowerCase();
-  const self = selfWord.trim().toLowerCase();
-  const matches = q
-    ? words.filter((w) => {
-        const lw = w.toLowerCase();
-        return lw !== self && lw.includes(q) && !syns.some((s) => s.toLowerCase() === lw);
-      }).slice(0, 8)
-    : [];
   return (
     <div className="cards-syn-field">
       <div className="cards-syn-box">
@@ -1121,7 +1149,7 @@ function SynonymInput({ syns, onChange, words = [], selfWord = '', t }) {
           placeholder={syns.length ? '' : t('cards.synonymsPlaceholder')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          onBlur={() => { if (text.trim()) commit(text); }}
+          onBlur={() => { if (exact) commit(exact); }}
         />
       </div>
       {matches.length > 0 && (
