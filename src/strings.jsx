@@ -160,6 +160,8 @@ const DICT = {
   'habits.notePlaceholder': 'Nota…',
   'habits.addPrecedent': 'Crear precedente',
   'habits.precedents': 'Precedentes',
+  'habits.pending': 'Pendientes',
+  'habits.start': 'Empezar',
   'body.unit': 'kg',
   'body.save': 'Guardar',
   'body.history': 'Historial',

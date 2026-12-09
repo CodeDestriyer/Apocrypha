@@ -104,6 +104,7 @@ export async function createProfile(name) {
     note_groups: [],
     note_layout: [],
     habits: [],
+    habits_pending: [],
     weight_log: [],
     weight_goal: null,
     finances: [],
@@ -316,7 +317,7 @@ export function mergeDecks(base, mine, theirs) {
 export const MERGEABLE_COLUMNS = [
   'rules', 'rule_groups', 'rule_layout',
   'notes', 'note_groups', 'note_layout',
-  'tasks', 'decks',
+  'tasks', 'decks', 'habits_pending',
 ];
 
 // Columns holding a layout tree rather than a flat list of {id} items.

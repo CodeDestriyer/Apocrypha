@@ -22,6 +22,7 @@ const elapsedParts = (ms) => {
     sec: s % 60,
   };
 };
+const arr = (v) => (Array.isArray(v) ? v : []);
 const pad = (n) => String(n).padStart(2, '0');
 const fmtSince = (iso) => {
   try {
@@ -40,10 +41,14 @@ const fmtPrecedent = (iso) => {
 // groups and colours the list; Tareas habits are also handed out daily as tasks
 // of their `taskType` (habitTasks.js). A habit is
 // { id, name, since, type?, taskType?, taskUntil?, created_at } on profile.habits.
+// Pendientes (profile.habits_pending) are ascesis queued for later — no clock
+// until "Empezar" moves one into habits, starting from that moment.
 export default function HabitosSection({ rootOnBack }) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
   const habits = Array.isArray(profile.habits) ? profile.habits : [];
+  const pending = Array.isArray(profile.habits_pending) ? profile.habits_pending : [];
+  const [showPending, setShowPending] = useState(false);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -94,10 +99,27 @@ export default function HabitosSection({ rootOnBack }) {
     if (!name) return;
     const nowISO = new Date().toISOString();
     const taskType = draftType === 'tareas' ? { taskType: draftTaskType } : {};
-    setHabits((h) => [{ id: newId(), name, since: nowISO, type: draftType, ...taskType, note: draftNote.trim(), created_at: nowISO }, ...h]);
-    expandGroup(draftType ?? 'otros'); // don't hide a fresh habit inside a collapsed folder
+    const item = { id: newId(), name, type: draftType, ...taskType, note: draftNote.trim(), created_at: nowISO };
+    if (showPending) {
+      update((curr) => ({ habits_pending: [item, ...arr(curr.habits_pending)] }));
+    } else {
+      setHabits((h) => [{ ...item, since: nowISO }, ...h]);
+      expandGroup(draftType ?? 'otros'); // don't hide a fresh habit inside a collapsed folder
+    }
     closeAdd();
   };
+  const removePending = (id) =>
+    update((curr) => ({ habits_pending: arr(curr.habits_pending).filter((x) => x.id !== id) }));
+  const startPending = (p) => {
+    const nowISO = new Date().toISOString();
+    update((curr) => ({
+      habits_pending: arr(curr.habits_pending).filter((x) => x.id !== p.id),
+      habits: [{ ...p, since: nowISO, created_at: nowISO }, ...arr(curr.habits)],
+    }));
+    expandGroup(habitTypeOf(p) ?? 'otros');
+  };
+  const openPending = () => { closeAdd(); setShowPending(true); };
+  const closePending = () => { closeAdd(); setShowPending(false); };
   const closeAdd = () => {
     setDraft('');
     setDraftType(null);
@@ -273,6 +295,41 @@ export default function HabitosSection({ rootOnBack }) {
     </div>
   );
 
+  const renderAddForm = () => (
+    <div className="cards-panel habito-add">
+      <input
+        className="cards-field-input"
+        value={draft}
+        autoFocus
+        placeholder={t('habits.placeholder')}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') add();
+          if (e.key === 'Escape') closeAdd();
+        }}
+        maxLength={60}
+      />
+      {markPicker(draftType, setDraftType)}
+      {draftType === 'tareas' && taskTypePicker(draftTaskType, setDraftTaskType)}
+      <textarea
+        className="cards-field-input habito-note"
+        value={draftNote}
+        placeholder={t('habits.notePlaceholder')}
+        onChange={(e) => setDraftNote(e.target.value)}
+        rows={5}
+        maxLength={2000}
+      />
+      <div className="cards-panel-actions">
+        <button className="cards-secondary-btn" onClick={closeAdd}>
+          {t('cards.cancel')}
+        </button>
+        <button className="cards-primary-btn" onClick={add} disabled={!draft.trim()}>
+          {t('habits.add')}
+        </button>
+      </div>
+    </div>
+  );
+
   const detail = detailId != null ? habits.find((h) => h.id === detailId) : null;
   if (detail) {
     const editing = editId === detail.id;
@@ -333,49 +390,54 @@ export default function HabitosSection({ rootOnBack }) {
     );
   }
 
+  if (showPending) {
+    return (
+      <SubPage title={t('habits.pending')} onBack={closePending}>
+        <div className="habitos">
+          {!adding && (
+            <div className="habitos-topbar">
+              <button className="search-add-btn" onClick={() => setAdding(true)} aria-label={t('habits.add')}>+</button>
+            </div>
+          )}
+          {adding && renderAddForm()}
+          <ul className="habitos-list">
+            {pending.map((p) => (
+              <li key={p.id} className="habito-pend">
+                <div className="habito-pend-main">
+                  <div className="habito-nameline">
+                    <span className="habito-nameicon">
+                      <HabitShape type={habitTypeOf(p) ?? 'otros'} size={18} />
+                    </span>
+                    <span className="habito-name">{p.name}</span>
+                  </div>
+                  {(p.note ?? '').trim() && <p className="habito-pend-note">{p.note.trim()}</p>}
+                </div>
+                <div className="habito-pend-actions">
+                  <button className="habito-pend-start" onClick={() => startPending(p)}>{t('habits.start')}</button>
+                  <button className="habito-precedent-del" onClick={() => removePending(p.id)} aria-label={t('habits.delete')}>×</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </SubPage>
+    );
+  }
+
   return (
     <SubPage title={t('habits.title')} onBack={rootOnBack}>
       <div className="habitos">
         {!adding && (
           <div className="habitos-topbar">
+            <button className="habito-pend-btn" onClick={openPending}>
+              {t('habits.pending')}
+              {pending.length > 0 && <span className="habito-precedents-count">{pending.length}</span>}
+            </button>
             <button className="search-add-btn" onClick={() => setAdding(true)} aria-label={t('habits.add')}>+</button>
           </div>
         )}
 
-        {adding && (
-          <div className="cards-panel habito-add">
-            <input
-              className="cards-field-input"
-              value={draft}
-              autoFocus
-              placeholder={t('habits.placeholder')}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') add();
-                if (e.key === 'Escape') closeAdd();
-              }}
-              maxLength={60}
-            />
-            {markPicker(draftType, setDraftType)}
-            {draftType === 'tareas' && taskTypePicker(draftTaskType, setDraftTaskType)}
-            <textarea
-              className="cards-field-input habito-note"
-              value={draftNote}
-              placeholder={t('habits.notePlaceholder')}
-              onChange={(e) => setDraftNote(e.target.value)}
-              rows={5}
-              maxLength={2000}
-            />
-            <div className="cards-panel-actions">
-              <button className="cards-secondary-btn" onClick={closeAdd}>
-                {t('cards.cancel')}
-              </button>
-              <button className="cards-primary-btn" onClick={add} disabled={!draft.trim()}>
-                {t('habits.add')}
-              </button>
-            </div>
-          </div>
-        )}
+        {adding && renderAddForm()}
 
         {flat ? (
           <ul className="habitos-list">{groups[0].items.map(renderCard)}</ul>

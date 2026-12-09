@@ -2987,7 +2987,39 @@ body {
 
 /* ── Salud › Ascesis: quit-counter cards ─────────────────────── */
 .habitos { display: flex; flex-direction: column; gap: 14px; }
-.habitos-topbar { display: flex; justify-content: flex-end; }
+.habitos-topbar { display: flex; justify-content: flex-end; align-items: stretch; gap: 10px; }
+.habito-pend-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--gold-dim); border-radius: 8px;
+  background: transparent; color: var(--ink-soft);
+  font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 0.06em;
+  text-transform: uppercase; font-weight: 700;
+  padding: 0 14px; cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.habito-pend-btn:hover { border-color: var(--wine); color: var(--wine); }
+/* Pendientes: queued ascesis, no clock. */
+.habito-pend {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px dashed var(--gold-dim); border-radius: 8px;
+  background: var(--paper); padding: 14px 14px 14px 16px;
+}
+.habito-pend-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.habito-pend .habito-nameline { justify-content: flex-start; }
+.habito-pend-note {
+  margin: 0; font-size: 14px; color: var(--text-dim); line-height: 1.4;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.habito-pend-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.habito-pend-start {
+  border: 1px solid var(--wine); border-radius: 6px;
+  background: transparent; color: var(--wine);
+  font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.05em;
+  text-transform: uppercase; font-weight: 700;
+  padding: 7px 12px; cursor: pointer;
+}
+.habito-pend-start:hover { background: var(--wine); color: #fff; }
 .habitos-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 
 /* Mobile: centered stack, with the reset/delete controls in the top-right. */
