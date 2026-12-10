@@ -159,6 +159,7 @@
 
 .wb-selbox { position: absolute; outline: 1.5px solid var(--wb-sel); }
 .wb-selbox.editing { outline-color: var(--wb-hover); }
+.wb-selbox.locked { outline-style: dashed; }
 .wb-sel-item { position: absolute; outline: 1px solid var(--wb-hover); }
 
 .wb-handle {

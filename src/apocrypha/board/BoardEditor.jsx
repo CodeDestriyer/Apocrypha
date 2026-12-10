@@ -22,6 +22,10 @@ const CORNERS = ['nw', 'ne', 'se', 'sw'];
 const SIDE_DIR = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] };
 
 const mapOf = (list) => new Map(list.map((i) => [i.id, i]));
+const unlockedOf = (list, ids) => {
+  const byId = mapOf(list);
+  return ids.filter((id) => !byId.get(id)?.lock);
+};
 const isTyping = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 function readLinkStyle() {
@@ -38,15 +42,16 @@ function translate(it, dx, dy) {
   return { ...it, a: mv(it.a), b: mv(it.b) };
 }
 
-// Selection plus everything sitting inside any selected frame.
-function expandFrames(list, ids) {
+// Selection plus everything sitting inside any selected frame. Locked items
+// stay put when their frame moves; copies take them along.
+function expandFrames(list, ids, withLocked = false) {
   const out = new Set(ids);
   for (const id of ids) {
     const f = list.find((i) => i.id === id);
     if (f?.type !== 'frame') continue;
     const fr = rectOf(f);
     for (const it of list) {
-      if (it.type !== 'connector' && it.id !== id && containsPt(fr, centerOf(rectOf(it)))) out.add(it.id);
+      if (it.type !== 'connector' && it.id !== id && (withLocked || !it.lock) && containsPt(fr, centerOf(rectOf(it)))) out.add(it.id);
     }
   }
   return [...out];
@@ -76,7 +81,7 @@ function reid(list, dx, dy) {
   const map = new Map(list.map((it) => [it.id, newId()]));
   const re = (e) => (e.id ? (map.has(e.id) ? { ...e, id: map.get(e.id) } : null) : { x: e.x + dx, y: e.y + dy });
   const out = [];
-  for (const it of list) {
+  for (const { lock, ...it } of list) {
     if (it.type === 'connector') {
       const a = re(it.a), b = re(it.b);
       if (a && b) out.push({ ...it, id: map.get(it.id), a, b });
@@ -357,7 +362,7 @@ export default function BoardEditor({ boardId, onClose }) {
   };
 
   const editItem = (it) => {
-    if (!it) return;
+    if (!it || it.lock) return;
     if (it.type === 'frame') beginEdit({ id: it.id, field: 'title' });
     else if (it.type === 'connector') beginEdit({ id: it.id, field: 'label' });
     else if (hasText(it)) beginEdit({ id: it.id });
@@ -407,6 +412,7 @@ export default function BoardEditor({ boardId, onClose }) {
     const byId = mapOf(list);
     const out = [];
     for (const it of list) {
+      if (it.lock) continue;
       const b = boundsOf(it, byId);
       if (!b) continue;
       if (it.type === 'frame' ? containsRect(r, b) : intersectsRect(r, b)) out.push(it.id);
@@ -455,20 +461,25 @@ export default function BoardEditor({ boardId, onClose }) {
     window.addEventListener('pointercancel', up);
   };
 
-  const startMarquee = (e, w0) => {
-    const base = e.shiftKey ? selRef.current : [];
+  const startMarquee = (e, w0, onTap) => {
+    const base = e.shiftKey ? unlockedOf(itemsRef.current, selRef.current) : [];
     if (!e.shiftKey) setSel([]);
+    let dragged = false;
     listen(e.pointerId, (ev) => {
       const w = worldPt(ev);
       if (dist(w, w0) * camRef.current.z < 3) return;
+      dragged = true;
       const r = normRect(w0, w);
       setMarquee(r);
       setSel([...new Set([...base, ...hitsIn(r)])]);
-    }, () => setMarquee(null), 'marquee');
+    }, () => {
+      setMarquee(null);
+      if (!dragged && onTap) onTap();
+    }, 'marquee');
   };
 
   const startMove = (e, id, w0) => {
-    let s = selRef.current;
+    let s = unlockedOf(itemsRef.current, selRef.current);
     const was = s.includes(id);
     if (e.shiftKey) {
       if (was) { setSel(s.filter((x) => x !== id)); return; }
@@ -482,7 +493,7 @@ export default function BoardEditor({ boardId, onClose }) {
     let base = before;
     let moving;
     if (e.altKey) {
-      const { list: copies, map } = reid(extract(before, expandFrames(before, s)), 0, 0);
+      const { list: copies, map } = reid(extract(before, expandFrames(before, s, true)), 0, 0);
       base = [...before, ...copies];
       moving = new Set(copies.map((c) => c.id));
       setItems(base, false);
@@ -761,7 +772,12 @@ export default function BoardEditor({ boardId, onClose }) {
       return;
     }
     lastDown.current = { t: now, key, sp };
-    if (hitItem) startMove(e, hitItem.id, wp);
+    // A click on a locked item picks its whole group; a drag from it is a
+    // marquee, so a locked background doesn't get in the way.
+    if (hitItem?.lock) {
+      const g = hitItem.lock;
+      startMarquee(e, wp, () => setSel(itemsRef.current.filter((x) => x.lock === g).map((x) => x.id)));
+    } else if (hitItem) startMove(e, hitItem.id, wp);
     else startMarquee(e, wp);
   };
 
@@ -777,7 +793,28 @@ export default function BoardEditor({ boardId, onClose }) {
       !s.has(it.id) && !(it.type === 'connector' && ((it.a.id && s.has(it.a.id)) || (it.b.id && s.has(it.b.id))))));
     setSel([]);
   };
-  const removeSel = () => removeIds(selRef.current);
+  const removeSel = () => removeIds(unlockedOf(itemsRef.current, selRef.current));
+
+  // Locks the selection as one group; on a locked selection, unlocks its groups.
+  const toggleLock = () => {
+    const list = itemsRef.current;
+    const byId = mapOf(list);
+    const chosen = selRef.current.map((id) => byId.get(id)).filter(Boolean);
+    if (!chosen.length) return;
+    endEdit();
+    if (chosen.every((it) => it.lock)) {
+      const groups = new Set(chosen.map((it) => it.lock));
+      commit(list.map((it) => {
+        if (!groups.has(it.lock)) return it;
+        const { lock, ...rest } = it;
+        return rest;
+      }));
+      return;
+    }
+    const g = newId();
+    const ids = new Set(chosen.map((it) => it.id));
+    commit(list.map((it) => (ids.has(it.id) ? { ...it, lock: g } : it)));
+  };
 
   const reorder = (front) => {
     const s = new Set(selRef.current);
@@ -792,7 +829,7 @@ export default function BoardEditor({ boardId, onClose }) {
     const list = itemsRef.current;
     const s = selRef.current;
     if (!s.length) return;
-    const { list: copies, map } = reid(extract(list, expandFrames(list, s)), 24, 24);
+    const { list: copies, map } = reid(extract(list, expandFrames(list, s, true)), 24, 24);
     commit([...list, ...copies]);
     setSel(s.map((x) => map.get(x)).filter(Boolean));
   };
@@ -870,12 +907,12 @@ export default function BoardEditor({ boardId, onClose }) {
   };
 
   const nudge = (dx, dy) => {
-    const s = new Set(selRef.current);
+    const s = new Set(unlockedOf(itemsRef.current, selRef.current));
     commit(itemsRef.current.map((it) => (s.has(it.id) ? translate(it, dx, dy) : it)));
   };
 
   const patchSel = (type, p) => {
-    const s = new Set(selRef.current);
+    const s = new Set(unlockedOf(itemsRef.current, selRef.current));
     commit(itemsRef.current.map((it) =>
       s.has(it.id) && (!type || it.type === type) ? { ...it, ...(typeof p === 'function' ? p(it) : p) } : it));
     if (type === 'connector' && typeof p === 'object') {
@@ -917,7 +954,8 @@ export default function BoardEditor({ boardId, onClose }) {
     if (readOnly || !loadedRef.current) return;
     if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
-    if (mod && k === 'a') { e.preventDefault(); setSel(itemsRef.current.map((i) => i.id)); return; }
+    if (mod && k === 'a') { e.preventDefault(); setSel(itemsRef.current.filter((i) => !i.lock).map((i) => i.id)); return; }
+    if (mod && e.shiftKey && k === 'l') { e.preventDefault(); toggleLock(); return; }
     if (mod && k === 'd') { e.preventDefault(); duplicate(); return; }
     if (mod && e.code === 'BracketRight') { e.preventDefault(); reorder(true); return; }
     if (mod && e.code === 'BracketLeft') { e.preventDefault(); reorder(false); return; }
@@ -947,14 +985,14 @@ export default function BoardEditor({ boardId, onClose }) {
   const onCopy = (e) => {
     if (isTyping(e.target) || !selRef.current.length) return false;
     const list = itemsRef.current;
-    const payload = extract(list, expandFrames(list, selRef.current));
+    const payload = extract(list, expandFrames(list, selRef.current, true));
     e.clipboardData.setData('text/plain', JSON.stringify({ apocryphaBoard: 1, items: payload }));
     e.preventDefault();
     return true;
   };
   const onCut = (e) => {
     if (readOnly) return;
-    if (onCopy(e)) removeIds(expandFrames(itemsRef.current, selRef.current));
+    if (onCopy(e)) removeIds(expandFrames(itemsRef.current, unlockedOf(itemsRef.current, selRef.current)));
   };
   const onPaste = (e) => {
     if (readOnly || !loadedRef.current || isTyping(e.target)) return;
@@ -1037,18 +1075,19 @@ export default function BoardEditor({ boardId, onClose }) {
 
   const single = selItems.length === 1 ? selItems[0] : null;
   const showSel = !readOnly && selItems.length > 0;
+  const lockedSel = selItems.length > 0 && selItems.every((i) => i.lock);
   const idle = !dragMode;
 
   let handles = [];
-  if (showSel && idle && !editing) {
+  if (showSel && idle && !editing && !lockedSel) {
     if (single?.type === 'connector') handles = [];
     else if (single?.type === 'sticky' || single?.type === 'image') handles = CORNERS;
     else if (single?.type === 'text') handles = [...CORNERS, 'e', 'w'];
     else if (single) handles = ALL_HANDLES;
     else if (selItems.some((i) => i.type !== 'connector')) handles = CORNERS;
   }
-  const showAnchors = showSel && idle && !editing && tool === 'select' && single && hasText(single);
-  const linkGeo = showSel && single?.type === 'connector' ? linkGeometry(single, byId) : null;
+  const showAnchors = showSel && idle && !editing && !lockedSel && tool === 'select' && single && hasText(single);
+  const linkGeo = showSel && !lockedSel && single?.type === 'connector' ? linkGeometry(single, byId) : null;
 
   let ctxPos = null;
   if (showSel && selBox && (idle || dragMode === 'marquee')) {
@@ -1118,7 +1157,7 @@ export default function BoardEditor({ boardId, onClose }) {
             it.type === 'connector' ? null : <div key={it.id} className="wb-sel-item" style={sr(rectOf(it))} />
           ))}
           {showSel && selBox && single?.type !== 'connector' && (
-            <div className={`wb-selbox${editing ? ' editing' : ''}`} style={sr(selBox)}>
+            <div className={`wb-selbox${editing ? ' editing' : ''}${lockedSel ? ' locked' : ''}`} style={sr(selBox)}>
               {handles.map((h) => <div key={h} className={`wb-handle wb-handle--${h}`} data-handle={h} />)}
             </div>
           )}
@@ -1210,6 +1249,8 @@ export default function BoardEditor({ boardId, onClose }) {
             onBack={() => reorder(false)}
             onDup={duplicate}
             onDelete={removeSel}
+            locked={lockedSel}
+            onLock={toggleLock}
             menu={menu}
             setMenu={setMenu}
             t={t}

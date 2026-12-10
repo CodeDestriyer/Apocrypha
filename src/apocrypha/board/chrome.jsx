@@ -29,6 +29,8 @@ const PATHS = {
   right: <path d="M3.5 5h13M8 8.3h8.5M3.5 11.7h13M8 15h8.5" />,
   frames: <><rect x="3" y="4" width="14" height="12" rx="1.5" /><path d="M3 8h14" /></>,
   arrowLeft: <path d="M12 4l-6 6 6 6" />,
+  lock: <><rect x="4.5" y="9" width="11" height="8" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></>,
+  unlock: <><rect x="4.5" y="9" width="11" height="8" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 5.8-1" /></>,
 };
 
 export function Icon({ name, size = 20 }) {
@@ -139,8 +141,17 @@ export function Toolbar({ tool, setTool, shapeKind, setShapeKind, menu, setMenu,
   );
 }
 
-export function ContextBar({ items, pos, onPatch, onFront, onBack, onDup, onDelete, menu, setMenu, t }) {
+export function ContextBar({ items, pos, onPatch, onFront, onBack, onDup, onDelete, locked, onLock, menu, setMenu, t }) {
   if (!items.length || !pos) return null;
+  if (locked) {
+    return (
+      <div className={`wb-panel wb-ctx${pos.up ? ' wb-ctx--up' : ''}`} style={{ left: pos.x, top: pos.y }} onMouseDown={keepFocus}>
+        <button type="button" className="wb-btn on" title={t('pizarra.unlock')} aria-label={t('pizarra.unlock')} onClick={onLock}>
+          <Icon name="lock" />
+        </button>
+      </div>
+    );
+  }
   const types = new Set(items.map((i) => i.type));
   const only = types.size === 1 ? items[0].type : null;
   const f = items[0];
@@ -264,6 +275,7 @@ export function ContextBar({ items, pos, onPatch, onFront, onBack, onDup, onDele
       <button type="button" className="wb-btn" title={t('pizarra.front')} onClick={onFront}><Icon name="front" /></button>
       <button type="button" className="wb-btn" title={t('pizarra.sendBack')} onClick={onBack}><Icon name="back" /></button>
       <button type="button" className="wb-btn" title={t('pizarra.duplicate')} onClick={onDup}><Icon name="dup" /></button>
+      <button type="button" className="wb-btn" title={t('pizarra.lock')} aria-label={t('pizarra.lock')} onClick={onLock}><Icon name="unlock" /></button>
       <button type="button" className="wb-btn wb-btn--danger" title={t('pizarra.delete')} onClick={onDelete}><Icon name="trash" /></button>
     </div>
   );

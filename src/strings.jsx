@@ -82,6 +82,8 @@ const DICT = {
   'pizarra.zoomOut': 'Alejar',
   'pizarra.fit': 'Ver todo (Shift+1)',
   'pizarra.paste': 'Pegar',
+  'pizarra.lock': 'Bloquear (Ctrl+Shift+L)',
+  'pizarra.unlock': 'Desbloquear (Ctrl+Shift+L)',
   'pizarra.uploadImage': 'Subir imagen…',
   'pizarra.uploading': 'Subiendo…',
   'pizarra.uploadError': 'No se ha podido subir la imagen',

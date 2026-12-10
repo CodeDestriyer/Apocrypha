@@ -11,6 +11,8 @@
 //             a / b: { id, side? } attached to an item (side pins the end to
 //             top/right/bottom/left; without it the side is picked automatically),
 //             or { x, y } free
+// Any item may carry `lock`: a group id shared by the items
+// locked together. Locked items can't be moved, resized, edited or deleted.
 // Frame membership isn't stored: whatever's centre lies inside a frame when it
 // starts moving travels with it.
 
