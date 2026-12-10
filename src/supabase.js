@@ -175,6 +175,23 @@ export async function uploadCardImage(file) {
   return data.publicUrl;
 }
 
+// Local calendar date, so a review at 00:30 counts for the day it happened in.
+export const localDay = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Fire-and-forget: a lost row only thins the retention stats.
+export function logCardReview(cardId, ok, box) {
+  supabase.from('card_reviews')
+    .insert({ card_id: String(cardId), day: localDay(), ok, box })
+    .then(({ error }) => { if (error) console.error('card review log failed', error); });
+}
+
+export async function loadCardRetention(since) {
+  const { data, error } = await supabase.rpc('card_retention', { since });
+  if (error) throw error;
+  return data ?? [];
+}
+
 // Best-effort cleanup: derive the storage path back out of a public URL and
 // remove the object. Failures are swallowed — an orphaned image is harmless.
 export async function deleteCardImage(url) {

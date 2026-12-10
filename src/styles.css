@@ -3496,3 +3496,24 @@ body {
   font-size: 12px; line-height: 1.35; white-space: nowrap; text-align: center;
 }
 .cgrowth-tip-date { color: rgba(255, 255, 255, 0.7); font-size: 11px; }
+
+/* Tarjetas › Estadísticas — retention + hard cards around the growth chart */
+.cstats { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.cstats-block { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cstats-h { margin: 0; text-align: left; font-family: 'Cinzel', serif; font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: 0.04em; }
+.cstats-h span { color: var(--text-dim); font-size: 13px; margin-left: 4px; }
+.cret-stats { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px 22px; }
+.cret-main { display: flex; flex-direction: column; gap: 4px; }
+.cret-label { font-size: 12px; color: var(--text-dim); }
+.cret-side { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-bottom: 16px; }
+.cret-weeks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; height: 64px; }
+.cret-week { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.cret-week-p { font-size: 10px; color: var(--text-dim); font-variant-numeric: tabular-nums; height: 12px; line-height: 12px; }
+.cret-week-track { flex: 1; width: 100%; max-width: 26px; display: flex; align-items: flex-end; border-bottom: 1px solid rgba(0, 0, 0, 0.25); }
+.cret-week-bar { width: 100%; border-radius: 2px 2px 0 0; background: rgba(110, 36, 19, 0.55); }
+.card-row-badge {
+  display: inline-flex; align-items: center;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--wine); color: var(--paper);
+}

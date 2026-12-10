@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
-import { uploadCardImage, deleteCardImage } from '../supabase.js';
+import { uploadCardImage, deleteCardImage, logCardReview } from '../supabase.js';
 import SubPage from './SubPage.jsx';
 import TagInput from './tags.jsx';
 import CardsGrowth from './CardsGrowth.jsx';
+import CardsRetention from './CardsRetention.jsx';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -313,7 +314,13 @@ export default function CardsSection({ rootOnBack }) {
       />
     );
   } else if (growth) {
-    body = <CardsGrowth decks={decks} />;
+    body = (
+      <div className="cstats">
+        <CardsRetention />
+        <CardsGrowth decks={decks} />
+        <HardCards decks={decks} allDeckTags={allDeckTags} allWords={allWords} onRemove={removeCardAnywhere} onUpdate={updateCardAnywhere} t={t} />
+      </div>
+    );
   } else {
     body = (
       <DeckList
@@ -335,6 +342,39 @@ export default function CardsSection({ rootOnBack }) {
     <SubPage title={title} onBack={onBack} headerRight={headerRight}>
       {body}
     </SubPage>
+  );
+}
+
+// Cards that keep failing: forgotten 3+ times and still in the bottom boxes.
+// Ones that eventually stuck (box 3+) drop off on their own.
+const isHard = (c) => (c.lapses ?? 0) >= 3 && (c.box ?? 1) <= 2;
+
+function HardCards({ decks, allDeckTags, allWords, onRemove, onUpdate, t }) {
+  const hard = useMemo(() => {
+    const out = [];
+    for (const d of decks) for (const c of d.cards) if (isHard(c)) out.push({ card: c, deckName: d.name });
+    return out.sort((a, b) => (b.card.lapses ?? 0) - (a.card.lapses ?? 0));
+  }, [decks]);
+  if (!hard.length) return null;
+  return (
+    <section className="cstats-block">
+      <h3 className="cstats-h">{t('cards.hard')} <span>{hard.length}</span></h3>
+      <ul className="cards-list">
+        {hard.map(({ card, deckName }) => (
+          <CardRow
+            key={card.id}
+            card={card}
+            deckName={deckName}
+            badge={`✗ ${card.lapses}`}
+            allTags={allDeckTags}
+            allWords={allWords}
+            onRemove={() => onRemove(card.id)}
+            onUpdate={(patch) => onUpdate(card.id, patch)}
+            t={t}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -921,7 +961,7 @@ function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, 
   );
 }
 
-function CardRow({ card, allTags = [], allWords = [], deckName = null, onTagClick, onRemove, onUpdate, t }) {
+function CardRow({ card, allTags = [], allWords = [], deckName = null, badge = null, onTagClick, onRemove, onUpdate, t }) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [front, setFront] = useState(card.front);
@@ -1084,8 +1124,9 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, onTagClic
           </div>
         )}
       </div>
-      {(deckName || (card.tags?.length ?? 0) > 0) && (
+      {(deckName || badge || (card.tags?.length ?? 0) > 0) && (
         <div className="card-row-tags">
+          {badge && <span className="card-row-badge">{badge}</span>}
           {deckName && <span className="card-row-deck">{deckName}</span>}
           {(card.tags ?? []).map((tg) => (
             <button
@@ -1404,6 +1445,7 @@ function StudyView({ deck, studyKey, onGrade, t }) {
     const box = card.box ?? 1;
     // Know it → up one box (capped). Don't → straight back to box 1.
     const nextBox = knewIt ? Math.min(BOX_MAX, box + 1) : 1;
+    logCardReview(card.id, knewIt, box);
     onGrade(card.id, {
       box: nextBox,
       reps: (card.reps ?? 0) + 1,
