@@ -112,7 +112,7 @@ function resolveEnd(end, byId) {
     const it = byId.get(end.id);
     if (!it || it.type === 'connector') return null;
     const r = rectOf(it);
-    return { it, r, c: centerOf(r) };
+    return { it, r, c: centerOf(r), side: DIR[end.side] ? end.side : null };
   }
   if (Number.isFinite(end.x) && Number.isFinite(end.y)) {
     const p = { x: end.x, y: end.y };
@@ -144,8 +144,10 @@ export function linkGeometry(link, byId) {
     const gapX = Math.abs(dx) - (A.r.w + B.r.w) / 2;
     const gapY = Math.abs(dy) - (A.r.h + B.r.h) / 2;
     const horiz = gapX >= gapY;
-    const sa = horiz ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
-    const sb = horiz ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom');
+    // A side the user pulled the arrow from (or dropped it on) stays put;
+    // otherwise pick the facing sides.
+    const sa = A.side || (horiz ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top'));
+    const sb = B.side || (horiz ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom'));
     const p1 = A.it ? sidePoint(A.it, sa) : A.c;
     const p2 = B.it ? sidePoint(B.it, sb) : B.c;
 
@@ -169,13 +171,19 @@ export function linkGeometry(link, byId) {
       };
     }
 
+    const hA = sa === 'left' || sa === 'right';
+    const hB = sb === 'left' || sb === 'right';
     let pts;
-    if (horiz) {
+    if (hA && hB) {
       const mx = (p1.x + p2.x) / 2;
       pts = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
-    } else {
+    } else if (!hA && !hB) {
       const my = (p1.y + p2.y) / 2;
       pts = [p1, { x: p1.x, y: my }, { x: p2.x, y: my }, p2];
+    } else if (hA) {
+      pts = [p1, { x: p2.x, y: p1.y }, p2];
+    } else {
+      pts = [p1, { x: p1.x, y: p2.y }, p2];
     }
     pts = pts.filter((p, i) => i === 0 || dist(p, pts[i - 1]) > 0.01);
     if (pts.length < 2) pts = [p1, p2];
@@ -196,8 +204,8 @@ export function linkGeometry(link, byId) {
     };
   }
 
-  const p1 = A.it ? boundaryPoint(A.it, B.c) : A.c;
-  const p2 = B.it ? boundaryPoint(B.it, A.c) : B.c;
+  const p1 = A.it ? (A.side ? sidePoint(A.it, A.side) : boundaryPoint(A.it, B.c)) : A.c;
+  const p2 = B.it ? (B.side ? sidePoint(B.it, B.side) : boundaryPoint(B.it, A.c)) : B.c;
   const u2 = unit(p2.x - p1.x, p2.y - p1.y);
   const s1 = { x: -u2.x, y: -u2.y };
   const len = dist(p1, p2);
@@ -218,6 +226,17 @@ export function headPath(tip, u, sw) {
   const b = back(tip, u, len);
   const px = -u.y, py = u.x;
   return `M${P(tip)}L${fmt(b.x + px * hw)} ${fmt(b.y + py * hw)}L${fmt(b.x - px * hw)} ${fmt(b.y - py * hw)}Z`;
+}
+
+// Side whose midpoint is near `p`, for snapping a dropped arrow end; null
+// leaves the end floating (auto side).
+export function nearSide(it, p, reach) {
+  let best = null, bd = Infinity;
+  for (const side of SIDES) {
+    const d = dist(sidePoint(it, side), p);
+    if (d < bd) { bd = d; best = side; }
+  }
+  return bd <= Math.max(reach, Math.min(it.w, it.h) * 0.22) ? best : null;
 }
 
 // World-space bounds of any item (connectors via their path).

@@ -4,7 +4,7 @@ import { useStrings } from '../../strings.jsx';
 import { DEFAULT_LINK, DEFAULT_SIZE, STICKY_COLORS, createItem, createLink, hasText, newId } from './model.js';
 import {
   SIDES, boundsOf, centerOf, clamp, containsPt, containsRect, dist, intersectsRect, linkGeometry,
-  normRect, rectOf, resizeRect, snapMove, unionRect,
+  nearSide, normRect, rectOf, resizeRect, snapMove, unionRect,
 } from './geometry.js';
 import { FrameView, Links, ShapeView, StickyView, TextView } from './items.jsx';
 import { ContextBar, Icon, Toolbar } from './chrome.jsx';
@@ -73,7 +73,7 @@ function extract(list, ids) {
 
 function reid(list, dx, dy) {
   const map = new Map(list.map((it) => [it.id, newId()]));
-  const re = (e) => (e.id ? (map.has(e.id) ? { id: map.get(e.id) } : null) : { x: e.x + dx, y: e.y + dy });
+  const re = (e) => (e.id ? (map.has(e.id) ? { ...e, id: map.get(e.id) } : null) : { x: e.x + dx, y: e.y + dy });
   const out = [];
   for (const it of list) {
     if (it.type === 'connector') {
@@ -595,19 +595,30 @@ export default function BoardEditor({ boardId, onClose }) {
     }, 'create');
   };
 
-  // A copy of `src` (style, size, no text) placed with its near edge at `p`.
+  // A copy of `src` (style, size, no text) placed with its near edge at `p`;
+  // `side` is that near edge, where the arrow comes in.
   const chainClone = (src, p) => {
     const c = centerOf(rectOf(src));
     const dx = p.x - c.x, dy = p.y - c.y;
-    let x, y;
-    if (Math.abs(dx) >= Math.abs(dy)) { x = dx >= 0 ? p.x : p.x - src.w; y = p.y - src.h / 2; }
-    else { y = dy >= 0 ? p.y : p.y - src.h; x = p.x - src.w / 2; }
-    return { ...src, id: newId(), x, y, text: '' };
+    let x, y, side;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      x = dx >= 0 ? p.x : p.x - src.w; y = p.y - src.h / 2; side = dx >= 0 ? 'left' : 'right';
+    } else {
+      y = dy >= 0 ? p.y : p.y - src.h; x = p.x - src.w / 2; side = dy >= 0 ? 'top' : 'bottom';
+    }
+    return { item: { ...src, id: newId(), x, y, text: '' }, side };
+  };
+
+  // End attached to `id`, pinned to a side when `w` lands near its midpoint.
+  const attachTo = (id, w) => {
+    const it = itemsRef.current.find((x) => x.id === id);
+    const side = it ? nearSide(it, w, 24 / camRef.current.z) : null;
+    return side ? { id, side } : { id };
   };
 
   const startConnect = (e, fromId, w0, side) => {
     const style = linkStyleRef.current;
-    const a = fromId ? { id: fromId } : { x: w0.x, y: w0.y };
+    const a = !fromId ? { x: w0.x, y: w0.y } : side ? { id: fromId, side } : attachTo(fromId, w0);
     const excl = new Set(fromId ? [fromId] : []);
     let end = null, over = null;
     listen(e.pointerId, (ev) => {
@@ -616,7 +627,7 @@ export default function BoardEditor({ boardId, onClose }) {
       end = w;
       over = hitItemAt(w, excl);
       setHoverId(over);
-      setTemp({ ...createLink(a, over ? { id: over } : { x: w.x, y: w.y }, style), id: '__temp' });
+      setTemp({ ...createLink(a, over ? attachTo(over, w) : { x: w.x, y: w.y }, style), id: '__temp' });
     }, () => {
       setTemp(null);
       setHoverId(null);
@@ -629,13 +640,15 @@ export default function BoardEditor({ boardId, onClose }) {
         const [ux, uy] = SIDE_DIR[side];
         const c = centerOf(rectOf(src));
         const gap = 80;
-        extra = chainClone(src, { x: c.x + ux * (src.w / 2 + gap), y: c.y + uy * (src.h / 2 + gap) });
-        b = { id: extra.id };
+        const cl = chainClone(src, { x: c.x + ux * (src.w / 2 + gap), y: c.y + uy * (src.h / 2 + gap) });
+        extra = cl.item;
+        b = { id: extra.id, side: cl.side };
       } else if (over) {
-        b = { id: over };
+        b = attachTo(over, end);
       } else if (side && src) {
-        extra = chainClone(src, end);
-        b = { id: extra.id };
+        const cl = chainClone(src, end);
+        extra = cl.item;
+        b = { id: extra.id, side: cl.side };
       } else {
         b = { x: end.x, y: end.y };
       }
@@ -660,7 +673,7 @@ export default function BoardEditor({ boardId, onClose }) {
       moved = true;
       const over = hitItemAt(w, excl);
       setHoverId(over);
-      const endV = over ? { id: over } : { x: w.x, y: w.y };
+      const endV = over ? attachTo(over, w) : { x: w.x, y: w.y };
       setItems(before.map((x) => (x.id === id ? { ...x, [which]: endV } : x)), false);
     }, () => {
       setHoverId(null);

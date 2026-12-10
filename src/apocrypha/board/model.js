@@ -7,7 +7,9 @@
 //   shape     { id, type, kind, x, y, w, h, fill, stroke, sw, text, size, color }
 //   frame     { id, type, x, y, w, h, title, fill }
 //   connector { id, type, a, b, route, stroke, sw, dash, startHead, endHead, label }
-//             a / b: { id } attached to an item, or { x, y } free
+//             a / b: { id, side? } attached to an item (side pins the end to
+//             top/right/bottom/left; without it the side is picked automatically),
+//             or { x, y } free
 // Frame membership isn't stored: whatever's centre lies inside a frame when it
 // starts moving travels with it.
 
