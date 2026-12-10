@@ -4,7 +4,6 @@ import { ShapeOutline } from './items.jsx';
 const PATHS = {
   select: <path d="M5 3.5l10.5 6-4.6 1.3-2.4 4.7z" />,
   hand: <path d="M7 10.5V5.2a1.3 1.3 0 0 1 2.6 0v4.3M9.6 9.5V4a1.3 1.3 0 0 1 2.6 0v5.5M12.2 9.5V5.4a1.3 1.3 0 0 1 2.6 0V12c0 3.3-2.2 5.5-5.2 5.5-2.2 0-3.6-1-4.7-2.9L3.4 11.6a1.2 1.2 0 0 1 2-1.3L7 12.4" />,
-  sticky: <><path d="M4 4h12v8.5L12.5 16H4z" /><path d="M12.5 16v-3.5H16" /></>,
   text: <path d="M5 5h10M10 5v11M8 16h4" />,
   shape: <><rect x="3" y="8.5" width="8" height="8" rx="0.5" /><circle cx="13" cy="7" r="4" /></>,
   connector: <><path d="M4.5 15.5L15 5" /><path d="M9.5 5H15v5.5" /></>,
@@ -89,7 +88,7 @@ export function ShapeIcon({ kind, size = 22 }) {
   );
 }
 
-export function Toolbar({ tool, setTool, shapeKind, setShapeKind, stickyColor, setStickyColor, menu, setMenu, t }) {
+export function Toolbar({ tool, setTool, shapeKind, setShapeKind, menu, setMenu, t }) {
   const pick = (id, flyout) => {
     setTool(id);
     setMenu(flyout && menu !== flyout ? flyout : null);
@@ -123,9 +122,6 @@ export function Toolbar({ tool, setTool, shapeKind, setShapeKind, stickyColor, s
               ))}
             </div>
           )}
-          {flyout === 'stickies' && (
-            <SwatchGrid colors={STICKY_COLORS} value={stickyColor} onPick={(c) => { setStickyColor(c); setTool('sticky'); setMenu(null); }} />
-          )}
         </div>
       )}
     </div>
@@ -135,10 +131,6 @@ export function Toolbar({ tool, setTool, shapeKind, setShapeKind, stickyColor, s
       {renderTool({ id: 'select', icon: 'select', label: t('pizarra.tool.select') })}
       {renderTool({ id: 'hand', icon: 'hand', label: t('pizarra.tool.hand') })}
       <span className="wb-sep" />
-      {renderTool({
-        id: 'sticky', label: t('pizarra.tool.sticky'), flyout: 'stickies',
-        children: <span className="wb-tool-sticky" style={{ background: stickyColor }} />,
-      })}
       {renderTool({ id: 'text', icon: 'text', label: t('pizarra.tool.text') })}
       {renderTool({ id: 'shape', label: t('pizarra.tool.shape'), flyout: 'shapes', children: <ShapeIcon kind={shapeKind} size={20} /> })}
       {renderTool({ id: 'connector', icon: 'connector', label: t('pizarra.tool.connector') })}

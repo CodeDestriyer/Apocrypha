@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStrings } from '../../strings.jsx';
-import { DEFAULT_LINK, DEFAULT_SIZE, STICKY_COLORS, createItem, createLink, hasText, newId } from './model.js';
+import { DEFAULT_LINK, DEFAULT_SIZE, createItem, createLink, hasText, newId } from './model.js';
 import {
   SIDES, boundsOf, centerOf, clamp, containsPt, containsRect, dist, intersectsRect, linkGeometry,
   nearSide, normRect, rectOf, resizeRect, snapMove, unionRect,
@@ -124,7 +124,6 @@ export default function BoardEditor({ boardId, onClose }) {
   const editingRef = useRef(null);
 
   const [shapeKind, setShapeKind] = useState('rect');
-  const [stickyColor, setStickyColor] = useState(STICKY_COLORS[0]);
   const linkStyleRef = useRef(readLinkStyle());
   const [menu, setMenu] = useState(null);
   const [cmenu, setCmenu] = useState(null);
@@ -577,15 +576,11 @@ export default function BoardEditor({ boardId, onClose }) {
 
   const startCreate = (e, type, w0) => {
     let r = null;
-    const color = stickyColor, kind = shapeKind;
+    const kind = shapeKind;
     listen(e.pointerId, (ev) => {
       const w = worldPt(ev);
       if (dist(w, w0) * camRef.current.z < 4) return;
       let nr = normRect(w0, w);
-      if (type === 'sticky') {
-        const s = Math.max(nr.w, nr.h);
-        nr = { x: w.x < w0.x ? w0.x - s : w0.x, y: w.y < w0.y ? w0.y - s : w0.y, w: s, h: s };
-      }
       if (type === 'text') nr = { x: nr.x, y: w0.y - 17, w: nr.w, h: 34 };
       r = nr;
       setCreating(nr);
@@ -598,11 +593,11 @@ export default function BoardEditor({ boardId, onClose }) {
           ? { x: w0.x, y: w0.y - def.h / 2, w: def.w, h: def.h }
           : { x: w0.x - def.w / 2, y: w0.y - def.h / 2, w: def.w, h: def.h };
       }
-      const opts = type === 'sticky' ? { color } : type === 'shape' ? { kind } : type === 'frame' ? { title: frameTitle() } : {};
+      const opts = type === 'shape' ? { kind } : type === 'frame' ? { title: frameTitle() } : {};
       const it = createItem(type, rect, opts);
       commit([...itemsRef.current, it]);
       setTool('select');
-      if (type === 'sticky' || type === 'text') beginEdit({ id: it.id });
+      if (type === 'text') beginEdit({ id: it.id });
       else setSel([it.id]);
     }, 'create');
   };
@@ -695,8 +690,8 @@ export default function BoardEditor({ boardId, onClose }) {
 
   const onDouble = (it, wp, isTitle) => {
     if (!it) {
-      const def = DEFAULT_SIZE.sticky;
-      const s = createItem('sticky', { x: wp.x - def.w / 2, y: wp.y - def.h / 2, w: def.w, h: def.h }, { color: stickyColor });
+      const def = DEFAULT_SIZE.text;
+      const s = createItem('text', { x: wp.x, y: wp.y - def.h / 2, w: def.w, h: def.h });
       commit([...itemsRef.current, s]);
       beginEdit({ id: s.id });
       return;
@@ -746,7 +741,7 @@ export default function BoardEditor({ boardId, onClose }) {
     if (cend) { startEndDrag(e, cend.dataset.cend); return; }
 
     const tl = toolRef.current;
-    if (tl === 'sticky' || tl === 'shape' || tl === 'text' || tl === 'frame') { startCreate(e, tl, wp); return; }
+    if (tl === 'shape' || tl === 'text' || tl === 'frame') { startCreate(e, tl, wp); return; }
 
     const hit = target.closest('[data-id],[data-ftitle]');
     const isTitle = !!hit?.dataset.ftitle;
@@ -941,7 +936,7 @@ export default function BoardEditor({ boardId, onClose }) {
       return;
     }
     if (e.altKey) return;
-    const tools = { v: 'select', h: 'hand', n: 'sticky', t: 'text', s: 'shape', l: 'connector', f: 'frame' };
+    const tools = { v: 'select', h: 'hand', t: 'text', s: 'shape', l: 'connector', f: 'frame' };
     if (tools[k]) { setTool(tools[k]); setMenu(null); }
   };
 
@@ -1203,8 +1198,6 @@ export default function BoardEditor({ boardId, onClose }) {
             setTool={setTool}
             shapeKind={shapeKind}
             setShapeKind={setShapeKind}
-            stickyColor={stickyColor}
-            setStickyColor={setStickyColor}
             menu={menu}
             setMenu={setMenu}
             t={t}

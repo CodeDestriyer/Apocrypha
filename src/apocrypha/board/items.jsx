@@ -15,9 +15,43 @@ const PLAIN_ONLY = (() => {
 
 const readText = (el) => el.innerText.replace(/\n$/, '');
 
+const BULLET = '• ';
+
+// Text from the start of the caret's paragraph up to the caret, left selected
+// so the caller can replace it; null when there's a selection.
+function selectLineHead() {
+  const sel = window.getSelection();
+  if (!sel.rangeCount || !sel.isCollapsed) return null;
+  try { sel.modify('extend', 'backward', 'paragraphboundary'); } catch { sel.modify('extend', 'backward', 'lineboundary'); }
+  return sel.toString();
+}
+
+// "- " / "* " at the start of a line becomes a bullet; Enter carries it to
+// the next line, and Enter on an empty bullet drops it.
+function bulletKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) return;
+  if (e.key !== ' ' && e.key !== 'Enter') return;
+  const head = selectLineHead();
+  if (head == null) return;
+  const sel = window.getSelection();
+  if (e.key === ' ' && (head === '-' || head === '*')) {
+    e.preventDefault();
+    document.execCommand('insertText', false, BULLET);
+  } else if (e.key === 'Enter' && head === BULLET) {
+    e.preventDefault();
+    document.execCommand('delete');
+  } else if (e.key === 'Enter' && head.startsWith(BULLET)) {
+    e.preventDefault();
+    sel.collapseToEnd();
+    document.execCommand('insertText', false, `\n${BULLET}`);
+  } else {
+    sel.collapseToEnd();
+  }
+}
+
 // Uncontrolled on purpose: React never touches its children, so re-renders
 // while typing can't reset the caret.
-export function Editable({ value, onChange, onDone, className, style, selectAll, elRef }) {
+export function Editable({ value, onChange, onDone, className, style, selectAll, elRef, bullets = true }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -49,7 +83,9 @@ export function Editable({ value, onChange, onDone, className, style, selectAll,
         if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
           e.preventDefault();
           onDone();
+          return;
         }
+        if (bullets) bulletKey(e);
       }}
     />
   );
@@ -188,6 +224,7 @@ export const FrameView = memo(function FrameView({ it, editing, onText, onDone }
             className="wb-frame-title-text"
             value={it.title}
             selectAll
+            bullets={false}
             onChange={(v) => onText(it.id, 'title', v.replace(/\n/g, ' '))}
             onDone={onDone}
           />

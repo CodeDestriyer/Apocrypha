@@ -241,7 +241,6 @@
 .wb-tools .wb-sep { width: 22px; height: 1px; margin: 4px 0; }
 .wb-tool { width: 40px; height: 40px; }
 .wb-tool-wrap { position: relative; }
-.wb-tool-sticky { width: 18px; height: 18px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
 .wb-flyout {
   position: absolute;
   left: calc(100% + 12px);

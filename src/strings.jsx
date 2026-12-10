@@ -46,7 +46,6 @@ const DICT = {
   'pizarra.loadError': 'No se ha podido cargar',
   'pizarra.tool.select': 'Seleccionar (V)',
   'pizarra.tool.hand': 'Mano (H)',
-  'pizarra.tool.sticky': 'Nota (N)',
   'pizarra.tool.text': 'Texto (T)',
   'pizarra.tool.shape': 'Forma (S)',
   'pizarra.tool.connector': 'Conector (L)',
