@@ -155,7 +155,10 @@ const MIME_EXT = {
   'image/gif': 'gif',
 };
 
-export async function uploadCardImage(file) {
+export const uploadCardImage = (file) => uploadImage(CARD_IMAGES_BUCKET, file);
+
+// Into `<uid>/<uuid>.<ext>` of a public bucket; returns the public URL.
+export async function uploadImage(bucket, file) {
   const user = await sessionUser();
   if (!user) throw new Error('No user');
   // Pasted blobs often have no filename, so derive the extension from the mime
@@ -168,10 +171,10 @@ export async function uploadCardImage(file) {
     : String(Date.now()) + Math.random().toString(36).slice(2, 8);
   const path = `${user.id}/${rand}.${ext}`;
   const { error } = await supabase.storage
-    .from(CARD_IMAGES_BUCKET)
+    .from(bucket)
     .upload(path, file, { upsert: false, contentType: file.type });
   if (error) throw error;
-  const { data } = supabase.storage.from(CARD_IMAGES_BUCKET).getPublicUrl(path);
+  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
   return data.publicUrl;
 }
 

@@ -267,7 +267,7 @@ export function ContextBar({ items, pos, onPatch, onFront, onBack, onDup, onDele
         </Pop>
       )}
 
-      {only && only !== 'connector' && <span className="wb-sep" />}
+      {only && only !== 'connector' && only !== 'image' && <span className="wb-sep" />}
       {only === 'connector' && <span className="wb-sep" />}
       <button type="button" className="wb-btn" title={t('pizarra.front')} onClick={onFront}><Icon name="front" /></button>
       <button type="button" className="wb-btn" title={t('pizarra.sendBack')} onClick={onBack}><Icon name="back" /></button>

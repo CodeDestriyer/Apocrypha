@@ -82,6 +82,10 @@ const DICT = {
   'pizarra.zoomIn': 'Acercar',
   'pizarra.zoomOut': 'Alejar',
   'pizarra.fit': 'Ver todo (Shift+1)',
+  'pizarra.paste': 'Pegar',
+  'pizarra.uploadImage': 'Subir imagen…',
+  'pizarra.uploading': 'Subiendo…',
+  'pizarra.uploadError': 'No se ha podido subir la imagen',
   // Conocimiento is its own section, so it carries its own full label set — it
   // inherits nothing from reglas.*. (The editor toolbar is shared and lives
   // under fmt.*.)

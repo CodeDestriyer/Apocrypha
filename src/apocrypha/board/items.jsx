@@ -171,6 +171,14 @@ export const ShapeView = memo(function ShapeView({ it, editing, onText, onDone }
   );
 });
 
+export const ImageView = memo(function ImageView({ it }) {
+  return (
+    <div className="wb-item wb-image" data-id={it.id} style={{ left: it.x, top: it.y, width: it.w, height: it.h }}>
+      <img src={it.src} alt="" draggable={false} />
+    </div>
+  );
+});
+
 export const FrameView = memo(function FrameView({ it, editing, onText, onDone }) {
   return (
     <div className="wb-frame" style={{ left: it.x, top: it.y, width: it.w, height: it.h, background: it.fill }}>

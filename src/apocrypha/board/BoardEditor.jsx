@@ -6,9 +6,10 @@ import {
   SIDES, boundsOf, centerOf, clamp, containsPt, containsRect, dist, intersectsRect, linkGeometry,
   nearSide, normRect, rectOf, resizeRect, snapMove, unionRect,
 } from './geometry.js';
-import { FrameView, Links, ShapeView, StickyView, TextView } from './items.jsx';
+import { FrameView, ImageView, Links, ShapeView, StickyView, TextView } from './items.jsx';
 import { ContextBar, Icon, Toolbar } from './chrome.jsx';
 import { loadBoard, readCam, saveBoard, writeCam } from './store.js';
+import { isImageFile, preferImage, readClipboard, uploadBoardImage } from './image.js';
 import './board.css';
 
 const MIN_Z = 0.05;
@@ -126,6 +127,11 @@ export default function BoardEditor({ boardId, onClose }) {
   const [stickyColor, setStickyColor] = useState(STICKY_COLORS[0]);
   const linkStyleRef = useRef(readLinkStyle());
   const [menu, setMenu] = useState(null);
+  const [cmenu, setCmenu] = useState(null);
+  const [uploading, setUploading] = useState(0);
+  const [uploadError, setUploadError] = useState(false);
+  const fileRef = useRef(null);
+  const pickAt = useRef(null);
   const [framesOpen, setFramesOpen] = useState(false);
   const [marquee, setMarquee] = useState(null);
   const [creating, setCreating] = useState(null);
@@ -409,13 +415,19 @@ export default function BoardEditor({ boardId, onClose }) {
     return out;
   };
 
-  const startPan = (e, sp) => {
+  const startPan = (e, sp, onTap) => {
     const c0 = camRef.current;
+    let moved = false;
     setPanning(true);
     listen(e.pointerId, (ev) => {
       const p = screenPt(ev);
+      if (!moved && dist(p, sp) < 4) return;
+      moved = true;
       setCam({ ...c0, x: c0.x + p.x - sp.x, y: c0.y + p.y - sp.y });
-    }, () => setPanning(false), 'pan');
+    }, () => {
+      setPanning(false);
+      if (!moved && onTap) onTap();
+    }, 'pan');
   };
 
   const startPinch = () => {
@@ -535,7 +547,7 @@ export default function BoardEditor({ boardId, onClose }) {
             p = { x: r.x, y: r.y, w: r.w, size: Math.max(4, Math.round(single.size * (r.w / r0.w) * 10) / 10) };
           }
         } else {
-          p = resizeRect(r0, dir, dx, dy, single.type === 'sticky' || ev.shiftKey);
+          p = resizeRect(r0, dir, dx, dy, single.type === 'sticky' || single.type === 'image' || ev.shiftKey);
         }
         next = before.map((x) => (x.id === single.id ? { ...x, ...p } : x));
       } else {
@@ -706,6 +718,7 @@ export default function BoardEditor({ boardId, onClose }) {
       if (touches.current.size > 2) return;
     }
     if (menu) setMenu(null);
+    if (cmenu) setCmenu(null);
     if (framesOpen) setFramesOpen(false);
     const target = e.target;
     if (editingRef.current) {
@@ -716,7 +729,10 @@ export default function BoardEditor({ boardId, onClose }) {
     const wp = toWorld(sp);
     if (readOnly || e.button === 1 || e.button === 2 || spaceRef.current || toolRef.current === 'hand') {
       e.preventDefault();
-      startPan(e, sp);
+      // Right button: drag pans (as in Miro), a plain click opens the menu.
+      const tap = !readOnly && e.button === 2 && e.pointerType === 'mouse'
+        ? () => setCmenu({ sp, at: wp }) : null;
+      startPan(e, sp, tap);
       return;
     }
     if (e.button !== 0) return;
@@ -804,6 +820,60 @@ export default function BoardEditor({ boardId, onClose }) {
     setSel([it.id]);
   };
 
+  // Lands centred on `at`, at its 1x size (retina screenshots are 2x), shrunk
+  // to fit in most of the view. Several files fan out diagonally.
+  const insertImages = async (files, at) => {
+    const imgs = files.filter(isImageFile);
+    if (!imgs.length || readOnly) return;
+    setUploadError(false);
+    setUploading((n) => n + imgs.length);
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+    let i = 0;
+    for (const f of imgs) {
+      try {
+        const up = await uploadBoardImage(f);
+        const z = camRef.current.z;
+        const vs = viewSize();
+        let w = up.w / dpr, h = up.h / dpr;
+        const k = Math.min(1, (vs.w * 0.6) / z / w, (vs.h * 0.6) / z / h);
+        w *= k; h *= k;
+        const off = i++ * 24 / z;
+        const it = createItem('image', { x: at.x - w / 2 + off, y: at.y - h / 2 + off, w, h }, { src: up.src });
+        commit([...itemsRef.current, it]);
+        setSel([it.id]);
+      } catch (err) {
+        console.error('board image upload failed', err);
+        setUploadError(true);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  };
+
+  const pasteFromMenu = async (at) => {
+    setCmenu(null);
+    let clip;
+    try {
+      clip = await readClipboard();
+    } catch (err) {
+      console.error('clipboard read failed', err);
+      return;
+    }
+    if (preferImage(clip.files, clip.text)) { insertImages(clip.files, at); return; }
+    lastWorld.current = at;
+    pasteClipText(clip.text);
+  };
+
+  const pasteClipText = (text) => {
+    let payload = null;
+    try {
+      const o = JSON.parse(text);
+      if (o && o.apocryphaBoard && Array.isArray(o.items)) payload = o.items;
+    } catch {}
+    if (payload) pasteItems(payload);
+    else if (text.trim()) pasteText(text);
+  };
+
   const nudge = (dx, dy) => {
     const s = new Set(selRef.current);
     commit(itemsRef.current.map((it) => (s.has(it.id) ? translate(it, dx, dy) : it)));
@@ -843,6 +913,7 @@ export default function BoardEditor({ boardId, onClose }) {
     if (e.shiftKey && e.code === 'Digit2') { e.preventDefault(); fitSel(); return; }
     if (k === 'escape') {
       setMenu(null);
+      setCmenu(null);
       setFramesOpen(false);
       if (toolRef.current !== 'select') setTool('select');
       else setSel([]);
@@ -893,15 +964,15 @@ export default function BoardEditor({ boardId, onClose }) {
   const onPaste = (e) => {
     if (readOnly || !loadedRef.current || isTyping(e.target)) return;
     const text = e.clipboardData.getData('text/plain');
+    const files = [...e.clipboardData.files].filter(isImageFile);
+    if (preferImage(files, text)) {
+      e.preventDefault();
+      insertImages(files, pasteAt());
+      return;
+    }
     if (!text) return;
     e.preventDefault();
-    let payload = null;
-    try {
-      const o = JSON.parse(text);
-      if (o && o.apocryphaBoard && Array.isArray(o.items)) payload = o.items;
-    } catch {}
-    if (payload) pasteItems(payload);
-    else if (text.trim()) pasteText(text);
+    pasteClipText(text);
   };
 
   fns.current = {
@@ -976,7 +1047,7 @@ export default function BoardEditor({ boardId, onClose }) {
   let handles = [];
   if (showSel && idle && !editing) {
     if (single?.type === 'connector') handles = [];
-    else if (single?.type === 'sticky') handles = CORNERS;
+    else if (single?.type === 'sticky' || single?.type === 'image') handles = CORNERS;
     else if (single?.type === 'text') handles = [...CORNERS, 'e', 'w'];
     else if (single) handles = ALL_HANDLES;
     else if (selItems.some((i) => i.type !== 'connector')) handles = CORNERS;
@@ -1022,6 +1093,12 @@ export default function BoardEditor({ boardId, onClose }) {
         onPointerMove={onCanvasMove}
         onPointerLeave={onCanvasLeave}
         onContextMenu={(e) => e.preventDefault()}
+        onDragOver={(e) => { if (!readOnly && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+        onDrop={(e) => {
+          if (readOnly || !loaded) return;
+          e.preventDefault();
+          insertImages([...e.dataTransfer.files], worldPt(e));
+        }}
       >
         <div
           className="wb-world"
@@ -1035,6 +1112,7 @@ export default function BoardEditor({ boardId, onClose }) {
             if (it.type === 'sticky') return <StickyView key={it.id} it={it} editing={ed} onText={onText} onDone={onDone} />;
             if (it.type === 'text') return <TextView key={it.id} it={it} editing={ed} onText={onText} onDone={onDone} onMeasure={onMeasure} />;
             if (it.type === 'shape') return <ShapeView key={it.id} it={it} editing={ed} onText={onText} onDone={onDone} />;
+            if (it.type === 'image') return <ImageView key={it.id} it={it} />;
             return null;
           })}
           <Links items={items} byId={byId} z={cam.z} sel={sel} editingId={editId} onText={onText} onDone={onDone} temp={temp} />
@@ -1090,6 +1168,8 @@ export default function BoardEditor({ boardId, onClose }) {
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }}
           />
         )}
+        {uploading > 0 && <span className="wb-note">{t('pizarra.uploading')}</span>}
+        {uploadError && !uploading && <span className="wb-err">{t('pizarra.uploadError')}</span>}
         {(saveError || loadFailed) && (
           <span className="wb-err" title={loadFailed ? t('pizarra.loadError') : t('pizarra.saveError')}>
             {loadFailed ? t('pizarra.loadError') : t('pizarra.saveError')}
@@ -1140,6 +1220,34 @@ export default function BoardEditor({ boardId, onClose }) {
             menu={menu}
             setMenu={setMenu}
             t={t}
+          />
+          {cmenu && (
+            <div
+              className="wb-panel wb-cmenu"
+              style={{ left: Math.min(cmenu.sp.x, vp.w - 200), top: Math.min(cmenu.sp.y, vp.h - 96) }}
+              onMouseDown={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <button type="button" className="wb-list-item" onClick={() => pasteFromMenu(cmenu.at)}>
+                {t('pizarra.paste')}<span className="wb-kbd">Ctrl+V</span>
+              </button>
+              <button type="button" className="wb-list-item"
+                onClick={() => { pickAt.current = cmenu.at; setCmenu(null); fileRef.current?.click(); }}>
+                {t('pizarra.uploadImage')}
+              </button>
+            </div>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = [...e.target.files];
+              e.target.value = '';
+              insertImages(files, pickAt.current || toWorld(viewCenter()));
+            }}
           />
           <div className="wb-panel wb-history" onMouseDown={(e) => e.preventDefault()}>
             <button type="button" className="wb-btn" disabled={!canUndo} title={t('pizarra.undo')} aria-label={t('pizarra.undo')} onClick={undo}><Icon name="undo" /></button>

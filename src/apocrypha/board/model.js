@@ -6,6 +6,7 @@
 //   text      { id, type, x, y, w, h, text, size, color, bold, align }   h is measured
 //   shape     { id, type, kind, x, y, w, h, fill, stroke, sw, text, size, color }
 //   frame     { id, type, x, y, w, h, title, fill }
+//   image     { id, type, x, y, w, h, src }          src: public board-images URL
 //   connector { id, type, a, b, route, stroke, sw, dash, startHead, endHead, label }
 //             a / b: { id, side? } attached to an item (side pins the end to
 //             top/right/bottom/left; without it the side is picked automatically),
@@ -61,6 +62,8 @@ export function createItem(type, rect, opts = {}) {
       };
     case 'frame':
       return { ...base, title: opts.title || '', fill: opts.fill || '#FFFFFF' };
+    case 'image':
+      return { ...base, src: opts.src };
     default:
       throw new Error(`unknown item type ${type}`);
   }
