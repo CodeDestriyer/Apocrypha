@@ -8,6 +8,9 @@ import { loadCardRetention, localDay } from '../supabase.js';
 
 const WEEKS = 8;
 const DAY = 864e5;
+const TARGET = 85;
+// The weekly bars span 50–100 %: below half the chart would be all empty space.
+const FLOOR = 50;
 
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return localDay(d); };
 const mondayOf = (iso) => {
@@ -16,68 +19,120 @@ const mondayOf = (iso) => {
   return localDay(d);
 };
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : null);
-const fmt = (p) => (p == null ? '—' : `${p} %`);
+const fmtWeek = (iso) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
 
 export default function CardsRetention() {
   const { t } = useStrings();
   const [rows, setRows] = useState(null);
+  const firstWeek = mondayOf(daysAgo((WEEKS - 1) * 7));
 
   useEffect(() => {
     let live = true;
-    loadCardRetention(mondayOf(daysAgo((WEEKS - 1) * 7)))
+    const since = [firstWeek, daysAgo(59)].sort()[0];
+    loadCardRetention(since)
       .then((r) => { if (live) setRows(r); })
       .catch((e) => { console.error('retention load failed', e); if (live) setRows([]); });
     return () => { live = false; };
-  }, []);
+  }, [firstWeek]);
 
-  if (!rows) return null;
+  if (!rows) return <div className="cret cret--loading" />;
 
-  const sum = (since, mature = false) => {
+  const sum = (from, to = '9999', mature = false) => {
     let n = 0, ok = 0;
-    for (const r of rows) if (r.day >= since) {
+    for (const r of rows) if (r.day >= from && r.day <= to) {
       n += mature ? r.n_mature : r.n;
       ok += mature ? r.ok_mature : r.ok;
     }
-    return { n, ok };
+    return { n, ok, p: pct(ok, n) };
   };
   const m30 = sum(daysAgo(29));
+  const prev30 = sum(daysAgo(59), daysAgo(30));
   const m7 = sum(daysAgo(6));
-  const mat = sum(daysAgo(29), true);
+  const mat = sum(daysAgo(29), '9999', true);
+  const delta = m30.p != null && prev30.p != null ? m30.p - prev30.p : null;
 
   const weeks = [];
-  const first = new Date(`${mondayOf(daysAgo((WEEKS - 1) * 7))}T12:00:00`).getTime();
+  const first = new Date(`${firstWeek}T12:00:00`).getTime();
   for (let i = 0; i < WEEKS; i++) {
     const start = localDay(new Date(first + i * 7 * DAY));
     const end = localDay(new Date(first + (i * 7 + 6) * DAY));
-    let n = 0, ok = 0;
-    for (const r of rows) if (r.day >= start && r.day <= end) { n += r.n; ok += r.ok; }
-    weeks.push({ start, p: pct(ok, n), n });
+    weeks.push({ start, ...sum(start, end) });
   }
+  const barH = (p) => Math.max(3, ((Math.max(p, FLOOR) - FLOOR) / (100 - FLOOR)) * 100);
+
+  const R = 46, C = 2 * Math.PI * R;
+  const ringP = m30.p ?? 0;
 
   return (
-    <section className="cstats-block cret">
-      <div className="cret-stats">
-        <div className="cret-main">
-          <div className="cgrowth-total">{fmt(pct(m30.ok, m30.n))}</div>
-          <div className="cret-label">{t('cards.retention')} · 30 d</div>
-        </div>
-        <div className="cret-side">
-          <div className="cgrowth-delta">{fmt(pct(m7.ok, m7.n))} <span>7 d</span></div>
-          <div className="cgrowth-delta">{fmt(pct(mat.ok, mat.n))} <span>{t('cards.mature')}</span></div>
-          <div className="cgrowth-delta">{m30.n} <span>{t('cards.reviews30')}</span></div>
-        </div>
-      </div>
-      <div className="cret-weeks">
-        {weeks.map((w) => (
-          <div key={w.start} className="cret-week" title={w.n ? `${w.start} · ${w.p} % · ${w.n}` : w.start}>
-            <span className="cret-week-p">{w.p ?? ''}</span>
-            <div className="cret-week-track">
-              {/* 50–100 % fills the bar; below 50 is the floor. */}
-              {w.p != null && <div className="cret-week-bar" style={{ height: `${Math.max(4, (w.p - 50) * 2)}%` }} />}
+    <div className="cret">
+      <div className="cstats-card cret-hero">
+        <svg className="cret-ring" viewBox="0 0 112 112" aria-hidden="true">
+          <circle cx="56" cy="56" r={R} className="cret-ring-track" />
+          {m30.p != null && <circle
+            cx="56" cy="56" r={R}
+            className="cret-ring-fill"
+            strokeDasharray={`${(ringP / 100) * C} ${C}`}
+            transform="rotate(-90 56 56)"
+          />}
+          <text x="56" y="62" textAnchor="middle" className="cret-ring-text">
+            {m30.p == null ? '—' : `${m30.p}%`}
+          </text>
+        </svg>
+        <div className="cret-hero-side">
+          <div className="cstats-label">{t('cards.retention30')}</div>
+          {delta != null && (
+            <div className={`cret-delta${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`}>
+              {delta > 0 ? '▲' : delta < 0 ? '▼' : '='} {Math.abs(delta)} pts
             </div>
+          )}
+          <div className="cret-target">
+            <div className="cret-target-bar">
+              <div className="cret-target-fill" style={{ width: `${ringP}%` }} />
+              <div className="cret-target-mark" style={{ left: `${TARGET}%` }} />
+            </div>
+            <span>{TARGET}%</span>
           </div>
-        ))}
+        </div>
       </div>
-    </section>
+
+      <div className="cstats-kpis">
+        <Kpi label={t('cards.days7')} value={m7.p == null ? '—' : `${m7.p}%`} />
+        <Kpi label={t('cards.mature')} value={mat.p == null ? '—' : `${mat.p}%`} />
+        <Kpi label={t('cards.reviews')} value={m30.n} />
+      </div>
+
+      <div className="cstats-card cret-weeks-card">
+        <div className="cstats-label">{t('cards.byWeek')}</div>
+        <div className="cret-weeks">
+          <div className="cret-weeks-target" style={{ bottom: `${barH(TARGET)}%` }}>
+            <span>{TARGET}</span>
+          </div>
+          {weeks.map((w, i) => (
+            <div key={w.start} className={`cret-week${i === WEEKS - 1 ? ' is-current' : ''}`}>
+              <div className="cret-week-track">
+                {w.p != null && (
+                  <div className="cret-week-bar" style={{ height: `${barH(w.p)}%` }}>
+                    <span className="cret-week-p">{w.p}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="cret-weeks-x">
+          {weeks.map((w) => <span key={w.start}>{fmtWeek(w.start)}</span>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Kpi({ label, value }) {
+  return (
+    <div className="cstats-kpi">
+      <div className="cstats-label">{label}</div>
+      <div className="cstats-kpi-value">{value}</div>
+    </div>
   );
 }

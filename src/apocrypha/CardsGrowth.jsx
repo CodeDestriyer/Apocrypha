@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStrings } from '../strings.jsx';
+import { Kpi } from './CardsRetention.jsx';
 
 // Growth of the flashcard collection: running total (line) over cards added
 // per day/week (bars), filterable by deck.
@@ -152,10 +153,10 @@ export default function CardsGrowth({ decks }) {
 
   return (
     <div className="cgrowth">
-      <div className="cgrowth-stats">
-        <div className="cgrowth-total">{total}</div>
-        <div className="cgrowth-delta">+{sumSince(7)} <span>7 d</span></div>
-        <div className="cgrowth-delta">+{sumSince(30)} <span>30 d</span></div>
+      <div className="cstats-kpis">
+        <Kpi label={t('cards.total')} value={total} />
+        <Kpi label={t('cards.days7')} value={`+${sumSince(7)}`} />
+        <Kpi label={t('cards.days30')} value={`+${sumSince(30)}`} />
       </div>
 
       <div className="cgrowth-filters">

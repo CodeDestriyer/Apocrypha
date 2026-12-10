@@ -314,13 +314,7 @@ export default function CardsSection({ rootOnBack }) {
       />
     );
   } else if (growth) {
-    body = (
-      <div className="cstats">
-        <CardsRetention />
-        <CardsGrowth decks={decks} />
-        <HardCards decks={decks} allDeckTags={allDeckTags} allWords={allWords} onRemove={removeCardAnywhere} onUpdate={updateCardAnywhere} t={t} />
-      </div>
-    );
+    body = <StatsView decks={decks} allDeckTags={allDeckTags} allWords={allWords} onRemove={removeCardAnywhere} onUpdate={updateCardAnywhere} t={t} />;
   } else {
     body = (
       <DeckList
@@ -349,32 +343,68 @@ export default function CardsSection({ rootOnBack }) {
 // Ones that eventually stuck (box 3+) drop off on their own.
 const isHard = (c) => (c.lapses ?? 0) >= 3 && (c.box ?? 1) <= 2;
 
-function HardCards({ decks, allDeckTags, allWords, onRemove, onUpdate, t }) {
+const STATS_TABS = ['retention', 'growth', 'hard'];
+const STATS_TAB_KEY = 'lr.cards.statsTab';
+
+function StatsView({ decks, allDeckTags, allWords, onRemove, onUpdate, t }) {
+  const [tab, _setTab] = useState(() => {
+    const v = localStorage.getItem(STATS_TAB_KEY);
+    return STATS_TABS.includes(v) ? v : 'retention';
+  });
+  const setTab = (v) => { try { localStorage.setItem(STATS_TAB_KEY, v); } catch {} _setTab(v); };
+
   const hard = useMemo(() => {
     const out = [];
     for (const d of decks) for (const c of d.cards) if (isHard(c)) out.push({ card: c, deckName: d.name });
     return out.sort((a, b) => (b.card.lapses ?? 0) - (a.card.lapses ?? 0));
   }, [decks]);
-  if (!hard.length) return null;
+
   return (
-    <section className="cstats-block">
-      <h3 className="cstats-h">{t('cards.hard')} <span>{hard.length}</span></h3>
-      <ul className="cards-list">
-        {hard.map(({ card, deckName }) => (
-          <CardRow
-            key={card.id}
-            card={card}
-            deckName={deckName}
-            badge={`✗ ${card.lapses}`}
-            allTags={allDeckTags}
-            allWords={allWords}
-            onRemove={() => onRemove(card.id)}
-            onUpdate={(patch) => onUpdate(card.id, patch)}
-            t={t}
-          />
+    <div className="cstats">
+      <div className="cstats-tabs" role="tablist">
+        {STATS_TABS.map((id) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            className={`cstats-tab${tab === id ? ' is-active' : ''}`}
+            onClick={() => setTab(id)}
+          >
+            {t(`cards.tab.${id}`)}
+            {id === 'hard' && hard.length > 0 && <span className="cstats-tab-n">{hard.length}</span>}
+          </button>
         ))}
-      </ul>
-    </section>
+      </div>
+      {tab === 'retention' && <CardsRetention />}
+      {tab === 'growth' && <CardsGrowth decks={decks} />}
+      {tab === 'hard' && (
+        hard.length > 0 && (
+          <div className="chard">
+            <div className="chard-head">
+              <span>{t('cards.hardLapses')}</span>
+              <span>{t('cards.hardWord')}</span>
+              <span>{t('cards.hardTranslation')}</span>
+              <span />
+            </div>
+            <ul className="cards-list chard-list">
+              {hard.map(({ card, deckName }) => (
+                <CardRow
+                  key={card.id}
+                  card={card}
+                  deckName={deckName}
+                  badge={card.lapses}
+                  allTags={allDeckTags}
+                  allWords={allWords}
+                  onRemove={() => onRemove(card.id)}
+                  onUpdate={(patch) => onUpdate(card.id, patch)}
+                  t={t}
+                />
+              ))}
+            </ul>
+          </div>
+        )
+      )}
+    </div>
   );
 }
 
@@ -1099,7 +1129,8 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, badge = n
   }
 
   return (
-    <li className="card-row">
+    <li className={`card-row${badge != null ? ' card-row--badged' : ''}`}>
+      {badge != null && <span className="card-row-badge">{badge}</span>}
       <div className="card-row-front">{card.front}</div>
       <div className="card-row-back">{card.back}</div>
       <div className="cards-gear card-row-gear" ref={menuRef}>
@@ -1124,9 +1155,8 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, badge = n
           </div>
         )}
       </div>
-      {(deckName || badge || (card.tags?.length ?? 0) > 0) && (
+      {(deckName || (card.tags?.length ?? 0) > 0) && (
         <div className="card-row-tags">
-          {badge && <span className="card-row-badge">{badge}</span>}
           {deckName && <span className="card-row-deck">{deckName}</span>}
           {(card.tags ?? []).map((tg) => (
             <button
