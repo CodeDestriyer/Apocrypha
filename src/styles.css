@@ -3246,6 +3246,32 @@ body {
   font-family: 'Cinzel', serif; color: var(--text-dim); pointer-events: none;
 }
 
+/* Bank-linked accounts (bank.js / api/bank.js). */
+.finanza-linked { margin-left: 6px; font-size: 13px; color: var(--text-dim); }
+.finanzas-linked-amount {
+  font-family: 'Cinzel', serif; font-variant-numeric: tabular-nums;
+  font-size: 20px; font-weight: 700; color: var(--ink); padding: 4px 2px;
+}
+.finanzas-banklist { display: flex; flex-direction: column; gap: 6px; }
+.finanzas-bankopt {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  font-family: 'EB Garamond', serif; font-size: 16px; color: var(--ink);
+}
+.finanzas-bankopt-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.finanzas-bankopt-amount { font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
+.finanzas-banks { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.finanzas-bank {
+  display: flex; align-items: center; gap: 10px;
+  border-top: 1px solid var(--line); padding-top: 8px;
+}
+.finanzas-bank-name { flex: 1; min-width: 0; font-family: 'EB Garamond', serif; font-size: 16px; color: var(--ink); }
+.finanzas-bank-meta { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+.finanzas-bank-meta.is-warn { color: var(--wine); }
+.finanzas-bank-btn { padding: 4px 10px; }
+.finanzas-bank-actions { display: flex; gap: 8px; }
+.finanzas-bank-pick { display: flex; flex-direction: column; gap: 8px; }
+.finanzas-bank-err { font-size: 13px; color: var(--wine); overflow-wrap: anywhere; }
+
 /* ── Peso: "regla" — draggable weight ruler (replaces the number field) ── */
 .peso-ruler { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
 .peso-ruler-readout { display: flex; align-items: baseline; gap: 6px; }

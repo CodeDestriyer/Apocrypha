@@ -166,6 +166,23 @@ set null, so deleting a folder drops its boards to the root). Boards and folders
 both have `pinned` — pinned items head their own list. Pin/move go through
 `setBoardMeta()`, which doesn't bump `updated_at`.
 
+## Finanzas bank sync (Enable Banking)
+
+Admin-only: the Enable Banking app runs in free "restricted" mode, which only
+reaches the app owner's own accounts (linked first in their control panel).
+`api/bank.js` does consent (`/auth` → bank → redirect back to `/api/bank` →
+`/sessions`), balance refresh (daily Vercel cron + "Actualizar") and removal.
+Balances only — transactions are never fetched. Rows live in
+`public.bank_links` (owner read, service-role writes). A Finanzas account
+links bank accounts by `identification_hash` (`f.bank = [key…]`, stable across
+renewed consents); `bank.js` `useBankSync` copies the summed balance into
+`f.amount` client-side, so the server never writes `profiles`. PSD2 consent
+lasts ≤180 days — the section shows "Renovar" two weeks before.
+
+Env (Vercel): `ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PRIVATE_KEY` (the .pem
+contents), `CRON_SECRET`; optional `ENABLE_BANKING_REDIRECT_URL` (default
+`https://www.varkanis.com/api/bank`, must match the app's registered URL).
+
 ## Profile data / Supabase note
 
 User profiles (stats, skills, goals, etc.) are stored in Supabase. `DEFAULT_STATS` in `src/supabase.js` only applies on profile **creation** — changing labels there does not update existing rows. `loadProfile()` runs a `reconcileStats()` migration on read that normalizes existing profiles to current defaults (preserving values by position). When renaming/reordering stats, update `DEFAULT_STATS` and the migration handles the rest on next page load.

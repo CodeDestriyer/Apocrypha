@@ -55,5 +55,11 @@
     "api/take.js": {
       "includeFiles": "api/_fonts/**"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/bank",
+      "schedule": "17 5 * * *"
+    }
+  ]
 }

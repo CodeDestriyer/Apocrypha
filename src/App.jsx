@@ -14,6 +14,7 @@ import PesoSection from './apocrypha/PesoSection.jsx';
 import HabitosSection from './apocrypha/HabitosSection.jsx';
 import TareasSection from './apocrypha/TareasSection.jsx';
 import { useHabitTaskSync } from './apocrypha/habitTasks.js';
+import { useBankSync } from './apocrypha/bank.js';
 import FinanzasSection from './apocrypha/FinanzasSection.jsx';
 import LoginScreen from './LoginScreen.jsx';
 import { isInAppBrowser } from './inAppBrowser.js';
@@ -133,9 +134,20 @@ function readStandalone() {
   } catch { return false; }
 }
 
+// Back from the bank's consent page (api/bank.js redirects to ?bank=ok|error).
+function readBankReturn() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('bank')) return 'home';
+    url.searchParams.delete('bank');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    return 'finanzas';
+  } catch { return 'home'; }
+}
+
 function Shell() {
   const { status } = useProfile();
-  const [view, setView] = useState('home');
+  const [view, setView] = useState(readBankReturn);
   // In the installed PWA we're always inside Apocrypha — never the landing.
   const isPwa = useMemo(readStandalone, []);
   const [showApp, setShowApp] = useState(() => readEnterIntent() || isPwa);
@@ -146,6 +158,7 @@ function Shell() {
   const inApp = useMemo(() => isInAppBrowser(), []);
   const gated = GATE_ENABLED && inApp && !bypassGate;
   useHabitTaskSync(status === 'ready');
+  useBankSync(status === 'ready');
 
   useEffect(() => {
     // Clear the splash stuck-recovery timer once we render real content —

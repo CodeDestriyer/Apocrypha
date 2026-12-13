@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
+import { isAdmin } from '../varkanis/admin.js';
+import { loadBankLinks, bankAction, bankAccounts, linkedAmount, applyBankBalances } from './bank.js';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -30,10 +32,26 @@ const parseAmount = (s) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const EMPTY_DRAFT = { name: '', amount: '' };
+const EMPTY_DRAFT = { name: '', amount: '', bank: [] };
 
-// profile.finances: { id, name, amount, created_at }. Each entry is an account
-// the user names freely (Efectivo, Revolut, N26…) holding a current EUR amount.
+const fmtMoney = (n, cur) => {
+  if (!cur || cur === 'EUR') return fmtEur(n);
+  try {
+    return new Intl.NumberFormat('es-ES', { style: 'currency', currency: cur }).format(Number(n) || 0);
+  } catch { return `${n} ${cur}`; }
+};
+
+const fmtDay = (iso) => {
+  try { return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }); }
+  catch { return ''; }
+};
+
+const RENEW_SOON_MS = 14 * 24 * 3600 * 1000;
+
+// profile.finances: { id, name, amount, bank?, created_at }. Each entry is an
+// account the user names freely (Efectivo, Revolut, N26…) holding a current EUR
+// amount. `bank` lists bank-account keys whose balances make up the amount
+// (see bank.js); the bank block is admin-only (Enable Banking restricted app).
 export default function FinanzasSection({ rootOnBack }) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
@@ -50,6 +68,54 @@ export default function FinanzasSection({ rootOnBack }) {
     return () => document.removeEventListener('mousedown', onDoc);
   }, [menuId]);
 
+  const [admin, setAdmin] = useState(false);
+  const [links, setLinks] = useState([]);
+  const [aspsps, setAspsps] = useState(null); // null = picker closed
+  const [bankPick, setBankPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [bankErr, setBankErr] = useState('');
+
+  const refreshLinks = async () => {
+    const l = await loadBankLinks();
+    setLinks(l);
+    if (applyBankBalances(profile.finances, l)) {
+      update((curr) => {
+        const next = applyBankBalances(curr.finances, l);
+        return next ? { finances: next } : {};
+      });
+    }
+  };
+
+  useEffect(() => {
+    isAdmin().then(setAdmin);
+    refreshLinks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const accounts = bankAccounts(links);
+
+  const runBank = async (fn) => {
+    setBusy(true);
+    setBankErr('');
+    try { await fn(); } catch (e) { setBankErr(e.message || 'error'); }
+    setBusy(false);
+  };
+
+  const openPicker = () => runBank(async () => {
+    const { aspsps: list } = await bankAction('aspsps', { country: 'ES' });
+    setAspsps(list || []);
+    setBankPick((list || []).find((n) => /revolut/i.test(n)) || (list || [])[0] || '');
+  });
+
+  const connect = (name, country = 'ES') => runBank(async () => {
+    const { url } = await bankAction('start', { name, country });
+    window.location.href = url;
+  });
+
+  const syncNow = () => runBank(async () => { await bankAction('sync'); await refreshLinks(); });
+
+  const disconnect = (id) => runBank(async () => { await bankAction('remove', { id }); await refreshLinks(); });
+
   const setFinances = (updater) =>
     update((curr) => ({ finances: updater(Array.isArray(curr.finances) ? curr.finances : []) }));
 
@@ -58,7 +124,7 @@ export default function FinanzasSection({ rootOnBack }) {
   const startAdd = () => { setDraft(EMPTY_DRAFT); setMenuId(null); setEditing('new'); };
   const startEdit = (f) => {
     setMenuId(null);
-    setDraft({ name: f.name || '', amount: f.amount != null ? String(f.amount) : '' });
+    setDraft({ name: f.name || '', amount: f.amount != null ? String(f.amount) : '', bank: Array.isArray(f.bank) ? f.bank : [] });
     setEditing(f.id);
   };
   const cancel = () => { setEditing(null); setDraft(EMPTY_DRAFT); };
@@ -68,11 +134,16 @@ export default function FinanzasSection({ rootOnBack }) {
   const save = () => {
     if (!canSave) return;
     const name = draft.name.trim();
-    const amount = parseAmount(draft.amount);
+    const bank = draft.bank.length ? draft.bank : undefined;
+    const amount = (bank && linkedAmount(bank, links)) ?? parseAmount(draft.amount);
     if (editing === 'new') {
-      setFinances((list) => [{ id: newId(), name, amount, created_at: new Date().toISOString() }, ...list]);
+      setFinances((list) => [{ id: newId(), name, amount, ...(bank ? { bank } : {}), created_at: new Date().toISOString() }, ...list]);
     } else {
-      setFinances((list) => list.map((x) => (x.id === editing ? { ...x, name, amount } : x)));
+      setFinances((list) => list.map((x) => {
+        if (x.id !== editing) return x;
+        const { bank: _old, ...rest } = x;
+        return { ...rest, name, amount, ...(bank ? { bank } : {}) };
+      }));
     }
     cancel();
   };
@@ -101,6 +172,9 @@ export default function FinanzasSection({ rootOnBack }) {
               onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
               maxLength={40}
             />
+            {draft.bank.length > 0 ? (
+              <div className="finanzas-linked-amount">{fmtEur(linkedAmount(draft.bank, links) ?? parseAmount(draft.amount))}</div>
+            ) : (
             <div className="finanzas-amountrow">
               <input
                 className="cards-field-input finanzas-amount-input"
@@ -113,6 +187,25 @@ export default function FinanzasSection({ rootOnBack }) {
               />
               <span className="finanzas-cur">€</span>
             </div>
+            )}
+            {accounts.length > 0 && (
+              <div className="finanzas-banklist">
+                {accounts.map((a) => (
+                  <label key={a.key} className="finanzas-bankopt">
+                    <input
+                      type="checkbox"
+                      checked={draft.bank.includes(a.key)}
+                      onChange={(e) => setDraft((d) => ({
+                        ...d,
+                        bank: e.target.checked ? [...d.bank, a.key] : d.bank.filter((k) => k !== a.key),
+                      }))}
+                    />
+                    <span className="finanzas-bankopt-name">{a.bank} · {a.name}</span>
+                    <span className="finanzas-bankopt-amount">{a.amount != null ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="cards-panel-actions">
               <button className="cards-secondary-btn" onClick={cancel}>{t('cards.cancel')}</button>
               <button className="cards-primary-btn" onClick={save} disabled={!canSave}>
@@ -125,7 +218,10 @@ export default function FinanzasSection({ rootOnBack }) {
         <ul className="finanzas-list">
           {finances.map((f) => (
             <li key={f.id} className={`finanza-card${menuId === f.id ? ' menu-open' : ''}`}>
-              <span className="finanza-name">{f.name}</span>
+              <span className="finanza-name">
+                {f.name}
+                {Array.isArray(f.bank) && f.bank.length > 0 && <span className="finanza-linked" aria-hidden="true">⟳</span>}
+              </span>
               <span className="finanza-amount">{fmtEur(f.amount)}</span>
               <div className="finanza-gear" ref={menuId === f.id ? menuRef : null}>
                 <button
@@ -148,6 +244,48 @@ export default function FinanzasSection({ rootOnBack }) {
             </li>
           ))}
         </ul>
+
+        {admin && (
+          <div className="finanzas-banks">
+            {links.map((l) => {
+              const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
+              const expired = until <= Date.now() || l.error === 'expired';
+              const soon = !expired && until - Date.now() < RENEW_SOON_MS;
+              return (
+                <div key={l.id} className="finanzas-bank">
+                  <span className="finanzas-bank-name">{l.aspsp_name}</span>
+                  <span className={`finanzas-bank-meta${expired || soon ? ' is-warn' : ''}`}>
+                    {expired ? 'Caducado' : `hasta ${fmtDay(l.valid_until)}`}
+                  </span>
+                  {(expired || soon) && (
+                    <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>Renovar</button>
+                  )}
+                  <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => disconnect(l.id)} aria-label="Desconectar">×</button>
+                </div>
+              );
+            })}
+
+            {aspsps ? (
+              <div className="finanzas-bank-pick">
+                <select className="cards-field-input" value={bankPick} onChange={(e) => setBankPick(e.target.value)}>
+                  {aspsps.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <div className="cards-panel-actions">
+                  <button className="cards-secondary-btn" onClick={() => setAspsps(null)}>{t('cards.cancel')}</button>
+                  <button className="cards-primary-btn" disabled={!bankPick || busy} onClick={() => connect(bankPick)}>Conectar</button>
+                </div>
+              </div>
+            ) : (
+              <div className="finanzas-bank-actions">
+                <button className="cards-secondary-btn" disabled={busy} onClick={openPicker}>Conectar banco</button>
+                {links.length > 0 && (
+                  <button className="cards-secondary-btn" disabled={busy} onClick={syncNow}>Actualizar</button>
+                )}
+              </div>
+            )}
+            {bankErr && <div className="finanzas-bank-err">{bankErr}</div>}
+          </div>
+        )}
       </div>
     </SubPage>
   );
