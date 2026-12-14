@@ -160,7 +160,7 @@ export default function FinanzasSection({ rootOnBack }) {
 
   const needsRenew = links.some((l) => {
     const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
-    return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS;
+    return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS || !(l.accounts || []).length;
   });
 
   const headerRight = (
@@ -181,11 +181,12 @@ export default function FinanzasSection({ rootOnBack }) {
                   const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
                   const expired = until <= Date.now() || l.error === 'expired';
                   const soon = !expired && until - Date.now() < RENEW_SOON_MS;
+                  const empty = !expired && !(l.accounts || []).length;
                   return (
                     <div key={l.id} className="finanzas-bank">
                       <span className="finanzas-bank-name">{l.aspsp_name}</span>
-                      <span className={`finanzas-bank-meta${expired || soon ? ' is-warn' : ''}`}>
-                        {expired ? 'Caducado' : `hasta ${fmtDay(l.valid_until)}`}
+                      <span className={`finanzas-bank-meta${expired || soon || empty ? ' is-warn' : ''}`} title={l.error || undefined}>
+                        {expired ? 'Caducado' : empty ? 'Sin cuentas' : `hasta ${fmtDay(l.valid_until)}`}
                       </span>
                       {(expired || soon) && (
                         <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>Renovar</button>

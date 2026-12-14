@@ -96,11 +96,42 @@ function accountFromSession(acc) {
   };
 }
 
+// POST /sessions normally lists account objects, but some banks hand back only
+// uids (or nothing until asked again); fill the gaps from the session itself.
+async function resolveAccounts(sessionId, listed) {
+  const objs = (listed || []).filter((a) => a && typeof a === 'object' && a.uid);
+  let uids = (listed || []).filter((a) => typeof a === 'string');
+  let status = null;
+  if (!objs.length && !uids.length) {
+    const s = await eb('GET', `/sessions/${encodeURIComponent(sessionId)}`);
+    status = s?.status || null;
+    const data = (s?.accounts_data || []).filter((a) => a && a.uid);
+    objs.push(...data);
+    uids = (s?.accounts || []).map((a) => (typeof a === 'string' ? a : a?.uid)).filter(Boolean);
+  }
+  const known = new Set(objs.map((a) => a.uid));
+  for (const uid of uids) {
+    if (known.has(uid)) continue;
+    try {
+      objs.push({ uid, ...(await eb('GET', `/accounts/${encodeURIComponent(uid)}/details`)) });
+    } catch {
+      objs.push({ uid });
+    }
+  }
+  return { accounts: objs.map(accountFromSession), status };
+}
+
 async function syncLink(link) {
   if (!link.session_id) return;
   const errors = [];
   const accounts = [];
-  for (const acc of Array.isArray(link.accounts) ? link.accounts : []) {
+  let list = Array.isArray(link.accounts) ? link.accounts : [];
+  if (!list.length) {
+    const r = await resolveAccounts(link.session_id, []);
+    list = r.accounts;
+    if (!list.length) errors.push(`no_accounts${r.status ? ` (${r.status})` : ''}`);
+  }
+  for (const acc of list) {
     try {
       const b = pickBalance((await eb('GET', `/accounts/${encodeURIComponent(acc.uid)}/balances`))?.balances);
       accounts.push(b ? { ...acc, amount: b.amount, currency: b.currency || acc.currency, at: new Date().toISOString() } : acc);
@@ -140,7 +171,7 @@ async function handleRedirect(req, res) {
   }
   try {
     const session = await eb('POST', '/sessions', { code });
-    const accounts = (session.accounts || []).filter((a) => a && typeof a === 'object').map(accountFromSession);
+    const { accounts } = await resolveAccounts(session.session_id, session.accounts);
     const fresh = {
       ...link,
       session_id: session.session_id,
