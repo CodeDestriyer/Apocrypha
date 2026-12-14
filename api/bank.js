@@ -102,10 +102,8 @@ async function resolveAccounts(sessionId, listed) {
   const objs = (listed || []).filter((a) => a && typeof a === 'object' && a.uid);
   let uids = (listed || []).filter((a) => typeof a === 'string');
   let status = null;
-  let raw = null;
   if (!objs.length && !uids.length) {
     const s = await eb('GET', `/sessions/${encodeURIComponent(sessionId)}`);
-    raw = s;
     status = s?.status || null;
     const data = (s?.accounts_data || []).filter((a) => a && a.uid);
     objs.push(...data);
@@ -120,19 +118,24 @@ async function resolveAccounts(sessionId, listed) {
       objs.push({ uid });
     }
   }
-  return { accounts: objs.map(accountFromSession), status, raw };
+  return { accounts: objs.map(accountFromSession), status };
 }
 
-async function syncLink(link) {
+// Banks cap unattended access at ~4 calls a day per consent (BBVA answers
+// HUB046 past that), so a manual refresh skips recently synced connections.
+const MANUAL_GAP_MS = 2 * 3600 * 1000;
+
+async function syncLink(link, { manual = false } = {}) {
   if (!link.session_id) return;
+  const fresh = link.synced_at && Date.now() - new Date(link.synced_at).getTime() < MANUAL_GAP_MS;
+  if (manual && fresh && (link.accounts || []).length) return;
   const errors = [];
   const accounts = [];
   let list = Array.isArray(link.accounts) ? link.accounts : [];
   if (!list.length) {
     const r = await resolveAccounts(link.session_id, []);
     list = r.accounts;
-    // TEMP: raw session to see why a bank returns no accounts.
-    if (!list.length) errors.push(`no_accounts ${JSON.stringify(r.raw).slice(0, 3000)}`);
+    if (!list.length) errors.push(`no_accounts${r.status ? ` (${r.status})` : ''}`);
   }
   for (const acc of list) {
     try {
@@ -272,7 +275,7 @@ export default async function handler(req, res) {
     if (body.action === 'sync') {
       const { data } = await db.from('bank_links').select('*')
         .eq('user_id', user.id).not('session_id', 'is', null);
-      for (const link of data || []) await syncLink(link);
+      for (const link of data || []) await syncLink(link, { manual: true });
       return res.status(200).json({ ok: true });
     }
 
