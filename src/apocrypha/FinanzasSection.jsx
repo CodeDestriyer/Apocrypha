@@ -48,11 +48,24 @@ const fmtDay = (iso) => {
 
 const RENEW_SOON_MS = 14 * 24 * 3600 * 1000;
 
+// Bank's own site icon for the usual banks; Enable Banking's logo otherwise.
+const BANK_SITES = {
+  revolut: 'revolut.com', bbva: 'bbva.es', santander: 'bancosantander.es', caixabank: 'caixabank.es',
+  sabadell: 'bancsabadell.com', bankinter: 'bankinter.com', ing: 'ing.es', n26: 'n26.com',
+  openbank: 'openbank.es', unicaja: 'unicajabanco.es', abanca: 'abanca.com', kutxabank: 'kutxabank.es',
+  wise: 'wise.com', 'imaginbank': 'imagin.com',
+};
+const bankIcon = (bank, logo) => {
+  const key = (bank || '').toLowerCase().split(/[\s(]/)[0];
+  const site = BANK_SITES[key];
+  return site ? `https://www.google.com/s2/favicons?domain=${site}&sz=64` : logo;
+};
+
 // Logos of the banks an account's balance comes from; ⟳ until a logo is known.
 function BankMarks({ keys, accounts }) {
   const [broken, setBroken] = useState({});
   const banks = new Map();
-  for (const a of accounts) if (keys.includes(a.key)) banks.set(a.bank, a.logo);
+  for (const a of accounts) if (keys.includes(a.key)) banks.set(a.bank, bankIcon(a.bank, a.logo));
   if (!banks.size) return <span className="finanza-linked" aria-hidden="true">⟳</span>;
   return [...banks].map(([bank, logo]) => (logo && !broken[bank]
     ? <img key={bank} className="finanza-bank-logo" src={logo} alt={bank} title={bank}
