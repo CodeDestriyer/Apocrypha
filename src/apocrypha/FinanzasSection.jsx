@@ -74,6 +74,14 @@ export default function FinanzasSection({ rootOnBack }) {
   const [bankPick, setBankPick] = useState('');
   const [busy, setBusy] = useState(false);
   const [bankErr, setBankErr] = useState('');
+  const [bankOpen, setBankOpen] = useState(false);
+  const bankRef = useRef(null);
+  useEffect(() => {
+    if (!bankOpen) return;
+    const onDoc = (e) => { if (bankRef.current && !bankRef.current.contains(e.target)) setBankOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [bankOpen]);
 
   const refreshLinks = async () => {
     const l = await loadBankLinks();
@@ -150,12 +158,75 @@ export default function FinanzasSection({ rootOnBack }) {
 
   const remove = (id) => { setMenuId(null); setFinances((list) => list.filter((x) => x.id !== id)); };
 
-  const addBtn = editing == null
-    ? <button className="search-add-btn" onClick={startAdd} aria-label={t('finanzas.add')}>+</button>
-    : undefined;
+  const needsRenew = links.some((l) => {
+    const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
+    return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS;
+  });
+
+  const headerRight = (
+    <div className="finanzas-head">
+      {admin && (
+        <div className="cards-gear" ref={bankRef}>
+          <button className="cards-gear-btn finanzas-bank-gear" onClick={() => setBankOpen((o) => !o)} aria-label="Bancos">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d={GEAR_PATH}/>
+            </svg>
+            {needsRenew && <span className="finanzas-bank-dot" aria-hidden="true" />}
+          </button>
+          {bankOpen && (
+            <div className="cards-gear-menu cards-gear-menu--right finanzas-bank-menu">
+              <div className="finanzas-banks">
+                {links.map((l) => {
+                  const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
+                  const expired = until <= Date.now() || l.error === 'expired';
+                  const soon = !expired && until - Date.now() < RENEW_SOON_MS;
+                  return (
+                    <div key={l.id} className="finanzas-bank">
+                      <span className="finanzas-bank-name">{l.aspsp_name}</span>
+                      <span className={`finanzas-bank-meta${expired || soon ? ' is-warn' : ''}`}>
+                        {expired ? 'Caducado' : `hasta ${fmtDay(l.valid_until)}`}
+                      </span>
+                      {(expired || soon) && (
+                        <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>Renovar</button>
+                      )}
+                      <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => disconnect(l.id)} aria-label="Desconectar">×</button>
+                    </div>
+                  );
+                })}
+
+                {aspsps ? (
+                  <div className="finanzas-bank-pick">
+                    <select className="cards-field-input" value={bankPick} onChange={(e) => setBankPick(e.target.value)}>
+                      {aspsps.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <div className="cards-panel-actions">
+                      <button className="cards-secondary-btn" onClick={() => setAspsps(null)}>{t('cards.cancel')}</button>
+                      <button className="cards-primary-btn" disabled={!bankPick || busy} onClick={() => connect(bankPick)}>Conectar</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="finanzas-bank-actions">
+                    <button className="cards-secondary-btn" disabled={busy} onClick={openPicker}>Conectar banco</button>
+                    {links.length > 0 && (
+                      <button className="cards-secondary-btn" disabled={busy} onClick={syncNow}>Actualizar</button>
+                    )}
+                  </div>
+                )}
+                {bankErr && <div className="finanzas-bank-err">{bankErr}</div>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {editing == null && (
+        <button className="search-add-btn" onClick={startAdd} aria-label={t('finanzas.add')}>+</button>
+      )}
+    </div>
+  );
 
   return (
-    <SubPage title={t('nav.finanzas')} onBack={rootOnBack} headerRight={addBtn}>
+    <SubPage title={t('nav.finanzas')} onBack={rootOnBack} headerRight={headerRight}>
       <div className="finanzas">
         <div className="finanzas-total">
           <span className="finanzas-total-label">{t('finanzas.total')}</span>
@@ -245,47 +316,6 @@ export default function FinanzasSection({ rootOnBack }) {
           ))}
         </ul>
 
-        {admin && (
-          <div className="finanzas-banks">
-            {links.map((l) => {
-              const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
-              const expired = until <= Date.now() || l.error === 'expired';
-              const soon = !expired && until - Date.now() < RENEW_SOON_MS;
-              return (
-                <div key={l.id} className="finanzas-bank">
-                  <span className="finanzas-bank-name">{l.aspsp_name}</span>
-                  <span className={`finanzas-bank-meta${expired || soon ? ' is-warn' : ''}`}>
-                    {expired ? 'Caducado' : `hasta ${fmtDay(l.valid_until)}`}
-                  </span>
-                  {(expired || soon) && (
-                    <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>Renovar</button>
-                  )}
-                  <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => disconnect(l.id)} aria-label="Desconectar">×</button>
-                </div>
-              );
-            })}
-
-            {aspsps ? (
-              <div className="finanzas-bank-pick">
-                <select className="cards-field-input" value={bankPick} onChange={(e) => setBankPick(e.target.value)}>
-                  {aspsps.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <div className="cards-panel-actions">
-                  <button className="cards-secondary-btn" onClick={() => setAspsps(null)}>{t('cards.cancel')}</button>
-                  <button className="cards-primary-btn" disabled={!bankPick || busy} onClick={() => connect(bankPick)}>Conectar</button>
-                </div>
-              </div>
-            ) : (
-              <div className="finanzas-bank-actions">
-                <button className="cards-secondary-btn" disabled={busy} onClick={openPicker}>Conectar banco</button>
-                {links.length > 0 && (
-                  <button className="cards-secondary-btn" disabled={busy} onClick={syncNow}>Actualizar</button>
-                )}
-              </div>
-            )}
-            {bankErr && <div className="finanzas-bank-err">{bankErr}</div>}
-          </div>
-        )}
       </div>
     </SubPage>
   );

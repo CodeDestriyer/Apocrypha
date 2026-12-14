@@ -3259,11 +3259,18 @@ body {
 }
 .finanzas-bankopt-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .finanzas-bankopt-amount { font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
-.finanzas-banks { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
-.finanzas-bank {
-  display: flex; align-items: center; gap: 10px;
-  border-top: 1px solid var(--line); padding-top: 8px;
+.sub-header:has(> .finanzas-head) { grid-template-columns: 80px 1fr 80px; }
+.finanzas-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.finanzas-head .cards-gear { margin-left: 0; }
+.sub-header .finanzas-bank-gear { position: relative; width: 36px; height: 36px; border-radius: 8px; }
+.finanzas-bank-menu .cards-secondary-btn { padding: 9px 12px; font-size: 12px; letter-spacing: 0.1em; }
+.finanzas-bank-dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--wine);
 }
+.finanzas-bank-menu { padding: 12px; min-width: 280px; }
+.finanzas-banks { display: flex; flex-direction: column; gap: 8px; }
+.finanzas-bank { display: flex; align-items: center; gap: 10px; }
 .finanzas-bank-name { flex: 1; min-width: 0; text-align: left; font-family: 'EB Garamond', serif; font-size: 16px; color: var(--ink); }
 .finanzas-bank-meta { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
 .finanzas-bank-meta.is-warn { color: var(--wine); }
