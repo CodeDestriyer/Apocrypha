@@ -48,6 +48,18 @@ const fmtDay = (iso) => {
 
 const RENEW_SOON_MS = 14 * 24 * 3600 * 1000;
 
+// Logos of the banks an account's balance comes from; ⟳ until a logo is known.
+function BankMarks({ keys, accounts }) {
+  const [broken, setBroken] = useState({});
+  const banks = new Map();
+  for (const a of accounts) if (keys.includes(a.key)) banks.set(a.bank, a.logo);
+  if (!banks.size) return <span className="finanza-linked" aria-hidden="true">⟳</span>;
+  return [...banks].map(([bank, logo]) => (logo && !broken[bank]
+    ? <img key={bank} className="finanza-bank-logo" src={logo} alt={bank} title={bank}
+        onError={() => setBroken((b) => ({ ...b, [bank]: true }))} />
+    : <span key={bank} className="finanza-linked" title={bank} aria-hidden="true">⟳</span>));
+}
+
 // profile.finances: { id, name, amount, bank?, created_at }. Each entry is an
 // account the user names freely (Efectivo, Revolut, N26…) holding a current EUR
 // amount. `bank` lists bank-account keys whose balances make up the amount
@@ -292,7 +304,7 @@ export default function FinanzasSection({ rootOnBack }) {
             <li key={f.id} className={`finanza-card${menuId === f.id ? ' menu-open' : ''}`}>
               <span className="finanza-name">
                 {f.name}
-                {Array.isArray(f.bank) && f.bank.length > 0 && <span className="finanza-linked" aria-hidden="true">⟳</span>}
+                {Array.isArray(f.bank) && f.bank.length > 0 && <BankMarks keys={f.bank} accounts={accounts} />}
               </span>
               <span className="finanza-amount">{fmtEur(f.amount)}</span>
               <div className="finanza-gear" ref={menuId === f.id ? menuRef : null}>

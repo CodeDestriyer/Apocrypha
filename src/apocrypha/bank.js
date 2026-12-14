@@ -12,7 +12,7 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 export async function loadBankLinks() {
   const { data, error } = await supabase
     .from('bank_links')
-    .select('id, aspsp_name, aspsp_country, valid_until, accounts, error, synced_at, session_id')
+    .select('id, aspsp_name, aspsp_country, aspsp_logo, valid_until, accounts, error, synced_at, session_id')
     .not('session_id', 'is', null)
     .order('created_at');
   if (error) return [];
@@ -35,7 +35,7 @@ export async function bankAction(action, payload = {}) {
 }
 
 export const bankAccounts = (links) =>
-  arr(links).flatMap((l) => arr(l.accounts).map((a) => ({ ...a, bank: l.aspsp_name })));
+  arr(links).flatMap((l) => arr(l.accounts).map((a) => ({ ...a, bank: l.aspsp_name, logo: l.aspsp_logo || null })));
 
 // Sum of the linked balances, or null when none of them is known (yet).
 export function linkedAmount(keys, links) {

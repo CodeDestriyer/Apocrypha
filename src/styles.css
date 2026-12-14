@@ -3248,6 +3248,10 @@ body {
 
 /* Bank-linked accounts (bank.js / api/bank.js). */
 .finanza-linked { margin-left: 6px; font-size: 13px; color: var(--text-dim); }
+.finanza-bank-logo {
+  width: 18px; height: 18px; margin-left: 8px; vertical-align: -3px;
+  border-radius: 4px; object-fit: contain;
+}
 .finanzas-linked-amount {
   font-family: 'Cinzel', serif; font-variant-numeric: tabular-nums;
   font-size: 20px; font-weight: 700; color: var(--ink); padding: 4px 2px;

@@ -125,8 +125,19 @@ async function resolveAccounts(sessionId, listed) {
 // HUB046 past that), so a manual refresh skips recently synced connections.
 const MANUAL_GAP_MS = 2 * 3600 * 1000;
 
+async function findAspsp(name, country) {
+  const list = await eb('GET', `/aspsps?country=${encodeURIComponent(country)}&psu_type=personal`);
+  return (list?.aspsps || []).find((a) => a.name === name) || null;
+}
+
 async function syncLink(link, { manual = false } = {}) {
   if (!link.session_id) return;
+  if (!link.aspsp_logo) {
+    try {
+      const logo = (await findAspsp(link.aspsp_name, link.aspsp_country))?.logo;
+      if (logo) await admin().from('bank_links').update({ aspsp_logo: logo }).eq('id', link.id);
+    } catch { /* cosmetic */ }
+  }
   const fresh = link.synced_at && Date.now() - new Date(link.synced_at).getTime() < MANUAL_GAP_MS;
   if (manual && fresh && (link.accounts || []).length) return;
   const errors = [];
@@ -247,8 +258,7 @@ export default async function handler(req, res) {
       const country = (body.country || 'ES').toString().toUpperCase();
       if (!name) return res.status(400).json({ error: 'invalid_request' });
 
-      const list = await eb('GET', `/aspsps?country=${encodeURIComponent(country)}&psu_type=personal`);
-      const aspsp = (list?.aspsps || []).find((a) => a.name === name);
+      const aspsp = await findAspsp(name, country);
       if (!aspsp) return res.status(400).json({ error: 'unknown_bank' });
       const seconds = Math.min(Number(aspsp.maximum_consent_validity) || MAX_CONSENT_S, MAX_CONSENT_S) - 3600;
       const validUntil = new Date(Date.now() + seconds * 1000).toISOString();
@@ -258,7 +268,7 @@ export default async function handler(req, res) {
 
       const state = randomBytes(16).toString('hex');
       const { error } = await db.from('bank_links').insert({
-        user_id: user.id, aspsp_name: name, aspsp_country: country, state,
+        user_id: user.id, aspsp_name: name, aspsp_country: country, aspsp_logo: aspsp.logo || null, state,
       });
       if (error) throw error;
 
