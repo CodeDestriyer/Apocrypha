@@ -102,8 +102,10 @@ async function resolveAccounts(sessionId, listed) {
   const objs = (listed || []).filter((a) => a && typeof a === 'object' && a.uid);
   let uids = (listed || []).filter((a) => typeof a === 'string');
   let status = null;
+  let raw = null;
   if (!objs.length && !uids.length) {
     const s = await eb('GET', `/sessions/${encodeURIComponent(sessionId)}`);
+    raw = s;
     status = s?.status || null;
     const data = (s?.accounts_data || []).filter((a) => a && a.uid);
     objs.push(...data);
@@ -118,7 +120,7 @@ async function resolveAccounts(sessionId, listed) {
       objs.push({ uid });
     }
   }
-  return { accounts: objs.map(accountFromSession), status };
+  return { accounts: objs.map(accountFromSession), status, raw };
 }
 
 async function syncLink(link) {
@@ -129,7 +131,8 @@ async function syncLink(link) {
   if (!list.length) {
     const r = await resolveAccounts(link.session_id, []);
     list = r.accounts;
-    if (!list.length) errors.push(`no_accounts${r.status ? ` (${r.status})` : ''}`);
+    // TEMP: raw session to see why a bank returns no accounts.
+    if (!list.length) errors.push(`no_accounts ${JSON.stringify(r.raw).slice(0, 3000)}`);
   }
   for (const acc of list) {
     try {
