@@ -10,7 +10,7 @@
 //
 // Restricted (free) Enable Banking apps only reach the app owner's accounts,
 // hence admin-only.
-import { createSign, randomBytes } from 'node:crypto';
+import { createPrivateKey, createSign, randomBytes } from 'node:crypto';
 import { admin, userFromRequest } from './_lib/supabase.js';
 
 const API = 'https://api.enablebanking.com';
@@ -19,10 +19,20 @@ const MAX_CONSENT_S = 180 * 24 * 3600;
 // Booked balances first: "available" can include credit/overdraft lines.
 const BALANCE_ORDER = ['ITBD', 'CLBD', 'ITAV', 'CLAV', 'XPCD', 'OPBD'];
 
+// Pasted into the Vercel UI, a PEM often loses its line breaks or headers;
+// rebuild it from the base64 body when it doesn't parse as is.
+let keyCache = null;
 function privateKey() {
-  const k = process.env.ENABLE_BANKING_PRIVATE_KEY || '';
-  if (!k) throw new Error('enable_banking_env_missing');
-  return k.includes('\\n') ? k.replace(/\\n/g, '\n') : k;
+  if (keyCache) return keyCache;
+  const raw = (process.env.ENABLE_BANKING_PRIVATE_KEY || '').trim().replace(/^["']|["']$/g, '');
+  if (!raw) throw new Error('enable_banking_env_missing');
+  const pem = raw.replace(/\\n/g, '\n');
+  try { return (keyCache = createPrivateKey(pem)); } catch { /* rebuild below */ }
+  const der = Buffer.from(pem.replace(/-----(BEGIN|END)[^-]*-----/g, '').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64');
+  for (const type of ['pkcs8', 'pkcs1']) {
+    try { return (keyCache = createPrivateKey({ key: der, format: 'der', type })); } catch { /* next */ }
+  }
+  throw new Error('enable_banking_key_invalid');
 }
 
 function token() {
