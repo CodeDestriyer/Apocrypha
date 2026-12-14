@@ -200,7 +200,7 @@ export default function FinanzasSection({ rootOnBack }) {
                         bank: e.target.checked ? [...d.bank, a.key] : d.bank.filter((k) => k !== a.key),
                       }))}
                     />
-                    <span className="finanzas-bankopt-name">{a.bank} · {a.name}</span>
+                    <span className="finanzas-bankopt-name">{a.bank} · {a.iban ? `···${a.iban.slice(-4)}` : a.name}</span>
                     <span className="finanzas-bankopt-amount">{a.amount != null ? fmtMoney(a.amount, a.currency) : '—'}</span>
                   </label>
                 ))}
