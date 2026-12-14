@@ -147,8 +147,6 @@ export default function FinanzasSection({ rootOnBack }) {
 
   const syncNow = () => runBank(async () => { await bankAction('sync'); await refreshLinks(); });
 
-  const disconnect = (id) => runBank(async () => { await bankAction('remove', { id }); await refreshLinks(); });
-
   const setFinances = (updater) =>
     update((curr) => ({ finances: updater(Array.isArray(curr.finances) ? curr.finances : []) }));
 
@@ -216,7 +214,6 @@ export default function FinanzasSection({ rootOnBack }) {
                       {(expired || soon) && (
                         <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>Renovar</button>
                       )}
-                      <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => disconnect(l.id)} aria-label="Desconectar">×</button>
                     </div>
                   );
                 })}
