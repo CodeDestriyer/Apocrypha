@@ -4,7 +4,7 @@ import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import RichEditor from './RichEditor.jsx';
-import TagInput from './tags.jsx';
+import TagInput, { mergeTags, normTag } from './tags.jsx';
 import { renderBody } from './richText.jsx';
 
 const newId = () =>
@@ -182,8 +182,10 @@ export default function ConocimientoSection({ rootOnBack }) {
   const [tags, setTags] = useState([]);
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [slide, setSlide] = useState(null);       // null | 'search' | 'capture' — which top-row field is out
+  const [capture, setCapture] = useState('');
   const searchRef = useRef(null);
+  const captureRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -241,22 +243,41 @@ export default function ConocimientoSection({ rootOnBack }) {
   const toggleTag = (tg) => setActiveTag((a) => (a === tg ? null : tg));
   // Closing the search drops the query, so no hidden filter lingers.
   const toggleSearch = () => {
-    if (searchOpen) { setQuery(''); setSearchOpen(false); }
-    else { setSearchOpen(true); searchRef.current?.focus(); }
+    if (slide === 'search') { setQuery(''); setSlide(null); }
+    else { setSlide('search'); searchRef.current?.focus(); }
   };
 
   const currentNote = (open && open !== 'new') ? (notes.find((r) => r.id === open) ?? null) : null;
   const readingNote = reading ? (notes.find((r) => r.id === reading) ?? null) : null;
   const isEditing = open === 'new' || !!currentNote;
 
-  const openNew = () => {
+  // A new note starts inside the current filter: written while looking at
+  // #dinero, it is about #dinero.
+  const baseTags = () => (activeTag != null ? [activeTag] : []);
+  const openNew = (prefill = { title: '', tags: [] }) => {
     setReading(null); setMenuOpen(false);
-    setTitle(''); setBody('');
-    // A new note starts inside the current filter: written while looking at
-    // #dinero, it is about #dinero.
-    setTags(activeTag != null ? [activeTag] : []);
+    setTitle(prefill.title); setBody('');
+    setTags(mergeTags(baseTags(), prefill.tags));
     setOpen('new');
   };
+
+  // Quick capture: one line, #words become tags, the rest is the title.
+  const parseCapture = (raw) => {
+    const tags = (raw.match(/#[^\s#,]+/g) ?? []).map(normTag).filter(Boolean);
+    const title = raw.replace(/#[^\s#,]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return { title, tags };
+  };
+  const closeCapture = () => { setCapture(''); setSlide(null); };
+  const submitCapture = () => {
+    const { title: ti, tags: tg } = parseCapture(capture);
+    if (ti) addNote({ title: ti, body: '', tags: mergeTags(baseTags(), tg) });
+    closeCapture();
+  };
+  const onPlus = () => {
+    if (slide !== 'capture') { setSlide('capture'); captureRef.current?.focus(); }
+    else submitCapture();
+  };
+  const expandCapture = () => { const pre = parseCapture(capture); closeCapture(); openNew(pre); };
   const openFull = (id) => { setMenuOpen(false); setEditingName(false); setReading(id); };
   const editNote = (r) => {
     setMenuOpen(false); setEditingName(false); setReading(null);
@@ -426,9 +447,9 @@ export default function ConocimientoSection({ rootOnBack }) {
     content = (
       <>
         <div className="cards-global-study">
-          <div className={`cards-study-row nota-top-row ${searchOpen ? 'searching' : ''}`}>
+          <div className={`cards-study-row nota-top-row ${slide ? 'sliding' : ''}`}>
             {notes.length > 0 && (
-              <div className="nota-search">
+              <div className={`nota-slide ${slide === 'search' ? 'is-open' : ''}`}>
                 <button className="nota-side-btn" onClick={toggleSearch} aria-label={t('conocimiento.searchPlaceholder')}>
                   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="7"/>
@@ -437,24 +458,45 @@ export default function ConocimientoSection({ rootOnBack }) {
                 </button>
                 <input
                   ref={searchRef}
-                  className="nota-search-input"
+                  className="nota-slide-input"
                   placeholder={t('conocimiento.searchPlaceholder')}
                   value={query}
-                  tabIndex={searchOpen ? 0 : -1}
+                  tabIndex={slide === 'search' ? 0 : -1}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Escape') toggleSearch(); }}
                 />
                 {query && (
-                  <button className="nota-search-clear" onClick={() => { setQuery(''); searchRef.current?.focus(); }} aria-label={t('cards.close')}>×</button>
+                  <button className="nota-slide-aux" onClick={() => { setQuery(''); searchRef.current?.focus(); }} aria-label={t('cards.close')}>×</button>
                 )}
               </div>
             )}
             {repasoPool.length > 0 && (
-              <button className="cards-study-btn nota-repasar-btn" onClick={startRepaso} tabIndex={searchOpen ? -1 : 0}>
+              <button className="cards-study-btn nota-repasar-btn" onClick={startRepaso} tabIndex={slide ? -1 : 0}>
                 {t('conocimiento.review')}
               </button>
             )}
-            <button className="nota-side-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
+            <div className={`nota-slide nota-slide--end ${slide === 'capture' ? 'is-open' : ''}`}>
+              {slide === 'capture' && (
+                <button className="nota-slide-aux" onClick={expandCapture} aria-label={t('conocimiento.expand')} title={t('conocimiento.expand')}>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+                  </svg>
+                </button>
+              )}
+              <input
+                ref={captureRef}
+                className="nota-slide-input"
+                placeholder={t('conocimiento.capturePlaceholder')}
+                value={capture}
+                tabIndex={slide === 'capture' ? 0 : -1}
+                onChange={(e) => setCapture(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); submitCapture(); }
+                  if (e.key === 'Escape') closeCapture();
+                }}
+              />
+              <button className="nota-side-btn" onClick={onPlus} aria-label={t('conocimiento.new')}>+</button>
+            </div>
           </div>
         </div>
 

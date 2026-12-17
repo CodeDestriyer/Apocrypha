@@ -135,6 +135,8 @@ const DICT = {
   'conocimiento.prev': 'Anterior',
   'conocimiento.next': 'Siguiente',
   'conocimiento.review': 'Repasar',
+  'conocimiento.capturePlaceholder': 'Una idea… #etiqueta',
+  'conocimiento.expand': 'Abrir editor',
   'reglas.title': 'Reglas',
   'reglas.new': 'Nueva regla',
   'reglas.empty': 'Aún no hay reglas. Crea la primera.',
