@@ -2749,16 +2749,7 @@ body {
 }
 .desktop-nav-caret.open { transform: rotate(90deg); }
 /* Folders in dusty rose, pages in white Garamond — two levels told apart by hue. */
-.desktop-sidebar, .hero-nav { --folder: #EDB3B3; }
-/* Phone Héroe: the sidebar's wine rail as a panel under the name. */
-.hero-nav {
-  margin-top: 18px;
-  padding: 10px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, var(--wine) 0%, var(--wine-deep) 100%);
-  text-align: left;
-}
-.hero-nav .desktop-nav-item { width: 100%; -webkit-tap-highlight-color: transparent; }
+.desktop-sidebar { --folder: #EDB3B3; }
 .desktop-nav-parent,
 .desktop-nav-parent .desktop-nav-icon,
 .desktop-nav-parent:hover { color: var(--folder); }
@@ -4374,7 +4365,48 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 }
 @keyframes cal-sheet { from { transform: translateY(40px); opacity: 0; } }
 .cal-month-cell.out .cal-dots { opacity: 0.45; }
-/* Touch: no sticky hover highlight on the folder you just tapped. */
-@media (hover: none) {
-  .hero-nav .desktop-nav-item:hover:not(.active) { background: transparent; border-left-color: transparent; }
+/* Phone Héroe: the sidebar's folder tree as plain tiles on the card, in the
+   look of the old module grid. Sits last so it wins over the rail colours. */
+.hero-nav { margin-top: 18px; text-align: left; }
+.hero-nav .desktop-nav { gap: 8px; }
+.hero-nav .desktop-nav-item {
+  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+  color: var(--ink-soft);
 }
+.hero-nav .desktop-nav-parent {
+  position: relative;
+  min-height: 44px;
+  padding: 0 14px 0 16px;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 15px;
+  overflow: hidden;
+}
+.hero-nav .desktop-nav-parent::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: transparent;
+}
+.hero-nav .desktop-nav-group.open .desktop-nav-parent::before { background: var(--wine); }
+.hero-nav .desktop-nav-parent .desktop-nav-label { text-shadow: none; color: var(--ink-soft); }
+.hero-nav .desktop-nav-icon { color: var(--wine); width: 20px; }
+.hero-nav .desktop-nav-caret { color: var(--wine); }
+.hero-nav .desktop-subnav {
+  margin: 2px 0 4px 16px;
+  padding-left: 10px;
+  border-left: 1px solid var(--gold-dim);
+}
+.hero-nav .desktop-subnav-item {
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  font-size: 17px;
+}
+.hero-nav .desktop-nav-item:hover,
+.hero-nav .desktop-nav-item:active { background: var(--paper); color: var(--ink-soft); border-left-color: transparent; }
+.hero-nav .desktop-nav-parent:hover { border-color: var(--line); }
