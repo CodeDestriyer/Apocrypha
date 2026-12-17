@@ -325,7 +325,8 @@ function MonthView({ cursor, now, onDay, openDay, onCreate }) {
           const out = d.getMonth() !== m;
           const list = onDay(d);
           return (
-            <div key={d.toDateString()} className={`cal-month-cell ${out ? 'out' : ''}`} onClick={() => onCreate(d)}>
+            <div key={d.toDateString()} className={`cal-month-cell ${out ? 'out' : ''}`}
+              onClick={() => (list.length ? openDay(d) : onCreate(d))}>
               <button
                 className={`cal-month-num ${sameDay(d, now) ? 'today' : ''}`}
                 onClick={(e) => { e.stopPropagation(); openDay(d); }}
