@@ -185,7 +185,7 @@ export default function ConocimientoSection({ rootOnBack }) {
   const [tags, setTags] = useState([]);
   const [query, setQuery] = useState('');
   const [activeTags, setActiveTags] = useState([]);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
