@@ -172,8 +172,8 @@ both have `pinned` — pinned items head their own list. Pin/move go through
 palette. Events live in `public.calendar_events` (owner-only RLS); a repeating
 event is one row expanded on read by `calendarRecur.js` (shared with the API —
 monthly/yearly clamp to the month's last day). `start_time` null = all-day.
-New events are all-day only (created by clicking a day; the time columns stay
-for older rows). `color` is a palette key (`COLORS` in the section, checked in
+New events are created by clicking a day and default to 08:00–09:00 (no time
+picker yet); all-day rows still render if present. `color` is a palette key (`COLORS` in the section, checked in
 the DB), not a hex. Month and year views show one coloured dot per event;
 clicking a day with events opens Día, an empty day opens the new-event form.
 

@@ -3680,7 +3680,7 @@ body {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.cal :where(button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.cal :where(button):focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(110, 36, 19, 0.45); }
 
 /* --- Header --- */
 .cal-head {

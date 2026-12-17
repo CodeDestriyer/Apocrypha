@@ -151,9 +151,9 @@ export default function CalendarioSection({ rootOnBack }) {
   const today = () => { setDir(0); setCursor(new Date()); };
   const open = (v, date) => { setDir(0); setView(v); if (date) setCursor(date); };
 
-  // New events are all-day, created by clicking a day.
+  // New events sit at 08:00–09:00 until there's a time picker.
   const create = (date) => setDraft({
-    title: '', day: toISO(date), start_time: null, end_time: null,
+    title: '', day: toISO(date), start_time: '08:00', end_time: '09:00',
     repeat: 'none', remind: true, color: 'wine',
   });
 
@@ -375,14 +375,27 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
   const { t } = useStrings();
   const bodyRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
+  const [sbw, setSbw] = useState(0); // body scrollbar width, mirrored on the head so columns line up
   const tz = gmtLabel(now);
+  const allDay = days.map((d) => onDay(d).filter((ev) => !ev.start_time));
+  const hasAllDay = allDay.some((l) => l.length);
+
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return undefined;
+    const measure = () => setSbw(el.offsetWidth - el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useLayoutEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
     if (scrollTop.current == null) {
-      const mins = now.getHours() * 60 + now.getMinutes();
-      scrollTop.current = Math.max(0, (mins / 60) * HOUR_PX - el.clientHeight / 3);
+      // Open on the morning, where events default to.
+      scrollTop.current = 7 * HOUR_PX - 12;
     }
     el.scrollTop = scrollTop.current;
     setScrolled(el.scrollTop > 0);
@@ -399,9 +412,9 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
 
   return (
     <div className={`cal-time ${single ? 'single' : ''}`} style={{ '--cols': days.length, '--hour': `${HOUR_PX}px` }}>
-      <div className={`cal-time-head ${scrolled ? 'scrolled' : ''}`}>
+      <div className={`cal-time-head ${scrolled ? 'scrolled' : ''}`} style={{ paddingRight: sbw }}>
         <div className="cal-time-days">
-          <div className="cal-gutter" />
+          <div className="cal-gutter cal-tz">{hasAllDay ? '' : tz}</div>
           {days.map((d) => {
             const isToday = sameDay(d, now);
             const past = !isToday && d < now;
@@ -415,14 +428,16 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
             );
           })}
         </div>
-        <div className="cal-allday">
-          <div className="cal-gutter cal-tz">{tz}</div>
-          {days.map((d) => (
-            <div key={d.toDateString()} className="cal-allday-col" onClick={() => onCreate(d)}>
-              {onDay(d).filter((ev) => !ev.start_time).map((ev) => <EventChip key={ev.id} ev={ev} onEdit={onEdit} />)}
-            </div>
-          ))}
-        </div>
+        {hasAllDay && (
+          <div className="cal-allday">
+            <div className="cal-gutter cal-tz">{tz}</div>
+            {days.map((d, i) => (
+              <div key={d.toDateString()} className="cal-allday-col" onClick={() => onCreate(d)}>
+                {allDay[i].map((ev) => <EventChip key={ev.id} ev={ev} onEdit={onEdit} />)}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <div className="cal-time-body" ref={bodyRef} onScroll={onScroll}>
         <div className="cal-time-inner">
