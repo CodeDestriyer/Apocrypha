@@ -671,6 +671,9 @@ body {
   letter-spacing: 0.08em;
   margin: 0;
   text-align: center;
+  /* A grid item won't shrink below its content without this, so a long title
+     pushed the header (and its right-hand button) off-screen. */
+  min-width: 0;
 }
 .back-btn {
   width: 36px;
@@ -1382,6 +1385,10 @@ body {
   font-family: 'EB Garamond', serif;
   text-transform: none;
   letter-spacing: 0;
+  /* Note/rule names are sentences: wrap them rather than cut them off. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .sub-title-input {
   width: 100%;
