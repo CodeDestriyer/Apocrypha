@@ -2687,19 +2687,19 @@ body {
   transition: transform 0.18s ease;
 }
 .desktop-nav-caret.open { transform: rotate(90deg); }
-/* Folders in patina, pages in white Garamond — two levels told apart by hue. */
-.desktop-sidebar { --patina: #8FC9B9; }
+/* Folders in dusty rose, pages in white Garamond — two levels told apart by hue. */
+.desktop-sidebar { --folder: #EDB3B3; }
 .desktop-nav-parent,
 .desktop-nav-parent .desktop-nav-icon,
-.desktop-nav-parent:hover { color: var(--patina); }
-.desktop-nav-parent:hover { border-left-color: var(--patina); }
+.desktop-nav-parent:hover { color: var(--folder); }
+.desktop-nav-parent:hover { border-left-color: var(--folder); }
 .desktop-subnav {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin: 3px 0 3px 15px;
   padding-left: 11px;
-  border-left: 1px solid rgba(143, 201, 185, 0.4);
+  border-left: 1px solid rgba(237, 179, 179, 0.4);
 }
 .desktop-subnav-item {
   font-family: 'EB Garamond', serif;
@@ -2709,9 +2709,9 @@ body {
   padding: 6px 12px;
 }
 .desktop-subnav-item.active {
-  background: rgba(143, 201, 185, 0.14);
+  background: rgba(237, 179, 179, 0.14);
   border-color: transparent;
-  border-left-color: var(--patina);
+  border-left-color: var(--folder);
   font-weight: 500;
 }
 .desktop-nav-icon { display: flex; align-items: center; justify-content: center; }
