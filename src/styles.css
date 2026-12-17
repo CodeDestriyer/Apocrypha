@@ -2687,16 +2687,33 @@ body {
   transition: transform 0.18s ease;
 }
 .desktop-nav-caret.open { transform: rotate(90deg); }
-.desktop-nav-item.active-parent { color: #ffffff; }
+/* Folders in patina, pages in white Garamond — two levels told apart by hue. */
+.desktop-sidebar { --patina: #8FC9B9; }
+.desktop-nav-parent,
+.desktop-nav-parent .desktop-nav-icon,
+.desktop-nav-parent:hover { color: var(--patina); }
+.desktop-nav-parent:hover { border-left-color: var(--patina); }
 .desktop-subnav {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin: 3px 0 3px 15px;
   padding-left: 11px;
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 1px solid rgba(143, 201, 185, 0.4);
 }
-.desktop-subnav-item { font-size: 14px; padding: 9px 12px; }
+.desktop-subnav-item {
+  font-family: 'EB Garamond', serif;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  padding: 6px 12px;
+}
+.desktop-subnav-item.active {
+  background: rgba(143, 201, 185, 0.14);
+  border-color: transparent;
+  border-left-color: var(--patina);
+  font-weight: 500;
+}
 .desktop-nav-icon { display: flex; align-items: center; justify-content: center; }
 
 /* Sparkline (Hero cube + header badge) */
