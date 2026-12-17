@@ -16,6 +16,27 @@ const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l
 
 const noteTags = (n) => (Array.isArray(n.tags) ? n.tags : []);
 
+// Closes a floating popup on an outside press, Escape or page scroll.
+// (Not on resize: a phone keyboard opening for the popup's own input resizes.)
+function usePopupDismiss(active, ref, close) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!active) return;
+    const shut = () => closeRef.current();
+    const onDoc = (e) => { if (!ref.current?.contains(e.target)) shut(); };
+    const onKey = (e) => { if (e.key === 'Escape') shut(); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', shut, true);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', shut, true);
+    };
+  }, [active, ref]);
+}
+
 // Newest first; pinned notes head it unless `ignorePins` (a tag filter is on).
 const byFeedOrder = (ignorePins) => (a, b) =>
   (ignorePins ? 0 : (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
@@ -193,6 +214,8 @@ export default function ConocimientoSection({ rootOnBack }) {
   const [cardMenu, setCardMenu] = useState(null); // { id, x, y } — right-click menu on a feed card
   const [studying, setStudying] = useState(null);   // null | { tag: null | string, ids: [id] }
   const cardMenuRef = useRef(null);
+  const [tagMenu, setTagMenu] = useState(null);   // { tag, draft, x, y } — right-click rename on a tag chip
+  const tagMenuRef = useRef(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -200,22 +223,8 @@ export default function ConocimientoSection({ rootOnBack }) {
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, [menuOpen]);
-  useEffect(() => {
-    if (!cardMenu) return;
-    const close = () => setCardMenu(null);
-    const onDoc = (e) => { if (!cardMenuRef.current?.contains(e.target)) close(); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [cardMenu]);
+  usePopupDismiss(!!cardMenu, cardMenuRef, () => setCardMenu(null));
+  usePopupDismiss(!!tagMenu, tagMenuRef, () => setTagMenu(null));
 
   const togglePin = (id) => {
     const n = notes.find((x) => x.id === id);
@@ -241,6 +250,20 @@ export default function ConocimientoSection({ rootOnBack }) {
   }, [tagCounts, activeTag]);
 
   const toggleTag = (tg) => setActiveTag((a) => (a === tg ? null : tg));
+
+  // One functional update over every note, so all of them switch together.
+  // Renaming onto an existing tag merges the two (deduped per note).
+  const renameTag = (from, raw) => {
+    const to = normTag(String(raw).trim().replace(/^#+/, '').replace(/[\s,#]+/g, '_'));
+    setTagMenu(null);
+    if (!to || to === from) return;
+    setNotes((r) => r.map((n) => {
+      const nt = noteTags(n);
+      if (!nt.includes(from)) return n;
+      return { ...n, tags: [...new Set(nt.map((x) => (x === from ? to : x)))] };
+    }));
+    setActiveTag((a) => (a === from ? to : a));
+  };
   // Closing the search drops the query, so no hidden filter lingers.
   const toggleSearch = () => {
     if (slide === 'search') { setQuery(''); setSlide(null); }
@@ -508,6 +531,7 @@ export default function ConocimientoSection({ rootOnBack }) {
                   key={tg}
                   className={`cards-tag-study-chip ${activeTag === tg ? 'active' : ''}`}
                   onClick={() => toggleTag(tg)}
+                  onContextMenu={(e) => { e.preventDefault(); setTagMenu({ tag: tg, draft: tg, x: e.clientX, y: e.clientY }); }}
                 >
                   {tg}<span className="cards-tag-study-count">{tagCounts.get(tg)}</span>
                 </button>
@@ -535,6 +559,26 @@ export default function ConocimientoSection({ rootOnBack }) {
             <button className="cards-gear-item" onClick={() => togglePin(menuNote.id)}>
               {t(menuNote.pinned ? 'conocimiento.unpin' : 'conocimiento.pin')}
             </button>
+          </div>,
+          document.body,
+        )}
+
+        {tagMenu && createPortal(
+          <div
+            ref={tagMenuRef}
+            className="cards-gear-menu nota-ctx-menu nota-tag-rename"
+            style={{ left: Math.max(8, Math.min(tagMenu.x, window.innerWidth - 228)), top: Math.min(tagMenu.y, window.innerHeight - 60) }}
+          >
+            <input
+              className="nota-tag-rename-input"
+              value={tagMenu.draft}
+              autoFocus
+              onFocus={(e) => e.target.select()}
+              maxLength={24}
+              aria-label={t('conocimiento.renameTag')}
+              onChange={(e) => setTagMenu((m) => ({ ...m, draft: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === 'Enter') renameTag(tagMenu.tag, tagMenu.draft); }}
+            />
           </div>,
           document.body,
         )}

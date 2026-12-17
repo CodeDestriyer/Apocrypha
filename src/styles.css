@@ -2438,6 +2438,12 @@ body {
 }
 .nota-pin { flex: none; color: var(--gold-dim); transform: rotate(35deg); }
 .nota-ctx-menu { position: fixed; right: auto; min-width: 160px; z-index: 1000; }
+.nota-tag-rename { width: 220px; padding: 6px; }
+.nota-tag-rename-input {
+  width: 100%; box-sizing: border-box;
+  padding: 8px 10px; border: 1.5px solid var(--wine); border-radius: 4px;
+  font-size: 15px; color: var(--ink); background: #ffffff; outline: none;
+}
 .nota-read-tags {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
   margin: -20px 0 18px;

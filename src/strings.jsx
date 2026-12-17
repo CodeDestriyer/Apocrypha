@@ -137,6 +137,7 @@ const DICT = {
   'conocimiento.review': 'Repasar',
   'conocimiento.capturePlaceholder': 'Una idea… #etiqueta',
   'conocimiento.expand': 'Abrir editor',
+  'conocimiento.renameTag': 'Renombrar etiqueta',
   'reglas.title': 'Reglas',
   'reglas.new': 'Nueva regla',
   'reglas.empty': 'Aún no hay reglas. Crea la primera.',
