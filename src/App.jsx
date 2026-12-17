@@ -331,7 +331,7 @@ function DesktopSidebar({ view, setView }) {
                 aria-expanded={open}
               >
                 <span className="desktop-nav-icon"><NavIcon name={g.id} /></span>
-                <span>{t(g.label)}</span>
+                <span className="desktop-nav-label">{t(g.label)}</span>
                 <span className={`desktop-nav-caret ${open ? 'open' : ''}`} aria-hidden="true">›</span>
               </button>
               {open && (
