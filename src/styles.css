@@ -2696,9 +2696,9 @@ body {
 /* Outline via shadows: text-stroke draws miter spikes on Cinzel's A and N. */
 .desktop-nav-parent .desktop-nav-label {
   text-shadow:
-    -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
-    -1px 0 0 #000, 1px 0 0 #000,
-    -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000;
+    -0.6px -0.6px 0 #000, 0 -0.6px 0 #000, 0.6px -0.6px 0 #000,
+    -0.6px 0 0 #000, 0.6px 0 0 #000,
+    -0.6px 0.6px 0 #000, 0 0.6px 0 #000, 0.6px 0.6px 0 #000;
 }
 .desktop-subnav {
   display: flex;
