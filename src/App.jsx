@@ -20,6 +20,7 @@ import FinanzasSection from './apocrypha/FinanzasSection.jsx';
 import LoginScreen from './LoginScreen.jsx';
 import { isInAppBrowser } from './inAppBrowser.js';
 import { markOwnerDevice } from './analytics.js';
+import NavIcon from './navIcons.jsx';
 
 function BrowserGate({ onBypass }) {
   const [copied, setCopied] = useState(false);
@@ -279,24 +280,24 @@ function Shell() {
 
 // Héroe is the home tab and also a group; the other parents only expand.
 const NAV = [
-  { id: 'heroe', icon: '⚔', label: 'tab.character', home: true, items: [
-    { view: 'finanzas', icon: '€', label: 'nav.finanzas' },
+  { id: 'heroe', label: 'tab.character', home: true, items: [
+    { view: 'finanzas', label: 'nav.finanzas' },
   ] },
-  { id: 'plan', icon: '◷', label: 'nav.plan', items: [
-    { view: 'tareas', icon: '✓', label: 'nav.tareas' },
-    { view: 'calendario', icon: '▤', label: 'nav.calendario' },
-    { view: 'habitos', icon: '⊘', label: 'habits.title' },
+  { id: 'plan', label: 'nav.plan', items: [
+    { view: 'tareas', label: 'nav.tareas' },
+    { view: 'calendario', label: 'nav.calendario' },
+    { view: 'habitos', label: 'habits.title' },
   ] },
-  { id: 'cerebro', icon: '❖', label: 'nav.cerebro', items: [
-    { view: 'conocimiento', icon: '◆', label: 'nav.conocimiento' },
-    { view: 'pizarras', icon: '▦', label: 'nav.pizarras' },
+  { id: 'cerebro', label: 'nav.cerebro', items: [
+    { view: 'conocimiento', label: 'nav.conocimiento' },
+    { view: 'pizarras', label: 'nav.pizarras' },
   ] },
-  { id: 'idiomas', icon: '✦', label: 'nav.idiomas', items: [
-    { view: 'cards', icon: '⌘', label: 'nav.cards' },
-    { view: 'reglas', icon: '§', label: 'reglas.title' },
+  { id: 'idiomas', label: 'nav.idiomas', items: [
+    { view: 'cards', label: 'nav.cards' },
+    { view: 'reglas', label: 'reglas.title' },
   ] },
-  { id: 'salud', icon: '✚', label: 'nav.salud', items: [
-    { view: 'peso', icon: '⚖', label: 'weight.title' },
+  { id: 'salud', label: 'nav.salud', items: [
+    { view: 'peso', label: 'weight.title' },
   ] },
 ];
 
@@ -329,7 +330,7 @@ function DesktopSidebar({ view, setView }) {
                 onClick={() => { if (g.home) setView('home'); toggleGroup(g.id); }}
                 aria-expanded={open}
               >
-                <span className="desktop-nav-icon">{g.icon}</span>
+                <span className="desktop-nav-icon"><NavIcon name={g.id} /></span>
                 <span>{t(g.label)}</span>
                 <span className={`desktop-nav-caret ${open ? 'open' : ''}`} aria-hidden="true">›</span>
               </button>
@@ -341,7 +342,7 @@ function DesktopSidebar({ view, setView }) {
                       className={`desktop-nav-item desktop-subnav-item ${view === it.view ? 'active' : ''}`}
                       onClick={() => setView(it.view)}
                     >
-                      <span className="desktop-nav-icon">{it.icon}</span>
+                      <span className="desktop-nav-icon"><NavIcon name={it.view} size={18} /></span>
                       <span>{t(it.label)}</span>
                     </button>
                   ))}
@@ -354,7 +355,7 @@ function DesktopSidebar({ view, setView }) {
 
       <div className="desktop-sidebar-footer">
         <button className="desktop-nav-item desktop-logout" onClick={() => signOut()}>
-          <span className="desktop-nav-icon">⎋</span>
+          <span className="desktop-nav-icon"><NavIcon name="logout" /></span>
           <span>{t('settings.logout')}</span>
         </button>
       </div>
