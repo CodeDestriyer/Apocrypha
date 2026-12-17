@@ -134,6 +134,7 @@ const DICT = {
   'conocimiento.unpin': 'Desfijar',
   'conocimiento.prev': 'Anterior',
   'conocimiento.next': 'Siguiente',
+  'conocimiento.review': 'Repasar',
   'reglas.title': 'Reglas',
   'reglas.new': 'Nueva regla',
   'reglas.empty': 'Aún no hay reglas. Crea la primera.',

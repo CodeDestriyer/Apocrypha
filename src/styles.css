@@ -2013,6 +2013,7 @@ body {
 .cards-syn-suggest-item:hover { color: var(--wine); border-color: var(--wine); background: rgba(110, 36, 19, 0.05); }
 .cards-tag-study-chip { background: var(--paper); border: 1.5px solid var(--gold-dim); color: var(--wine); }
 .cards-tag-study-chip:hover { background: #ffffff; border-color: var(--wine); }
+.cards-tag-study-chip.active:hover { background: var(--wine-deep); border-color: var(--wine-deep); }
 .cards-tag-study-chip--none { border-color: var(--wine); color: var(--wine); background: rgba(74, 21, 11, 0.06); }
 .cards-tag-study-chip--none:hover { border-color: var(--wine-deep); background: rgba(74, 21, 11, 0.12); }
 .cards-tag-study-count { color: var(--text-dim); background: rgba(0, 0, 0, 0.06); }
@@ -2387,6 +2388,8 @@ body {
   transition: background 0.15s;
 }
 .nota-add-btn:hover { background: var(--wine-deep); }
+.cards-study-btn.nota-repasar-btn { background: #ffffff; color: var(--wine); border: 1px solid var(--wine); }
+.cards-study-btn.nota-repasar-btn:hover { background: rgba(110, 36, 19, 0.05); }
 .nota-pin { flex: none; color: var(--gold-dim); transform: rotate(35deg); }
 .nota-ctx-menu { position: fixed; right: auto; min-width: 160px; z-index: 1000; }
 .nota-read-tags {
@@ -3430,11 +3433,11 @@ body {
 
 .peso-history--page { margin-top: 4px; }
 
-/* Conocimiento study: fixed-height card; the back is a paper page with the
-   note's rich body, scrolling inside the card when it's long. */
-.nota-study .study-card-inner { height: min(62vh, 560px); min-height: 0; }
-.nota-study .study-card-face { min-height: 0; }
-.nota-study-back.study-card-back {
+/* Conocimiento Repasar: one fixed-height paper page per note, scrolling
+   inside the card when it's long. */
+.nota-study .study-card-inner { height: min(62vh, 560px); min-height: 0; cursor: default; }
+.nota-study .study-card-face.nota-page {
+  min-height: 0;
   display: block;
   text-align: left;
   overflow-y: auto;
@@ -3449,14 +3452,24 @@ body {
   text-shadow: none;
   user-select: text;
 }
-.nota-study-back::before,
-.nota-study-back::after { display: none; }
+/* A title-only note is a single thought: centre it on the card. */
+.nota-study .study-card-face.nota-page--short {
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+}
+.nota-page--short .nota-study-tags { justify-content: center; }
+.nota-page::before,
+.nota-page::after { display: none; }
+.nota-page-title {
+  margin: 0 0 14px;
+  font-family: 'Cinzel', serif; font-size: 22px; font-weight: 700; line-height: 1.3;
+  color: var(--ink);
+}
+.nota-page .nota-study-tags { margin: 16px 0 0; }
 .nota-study-tags {
   display: flex; flex-wrap: wrap; gap: 6px;
   margin-bottom: 14px;
   font-size: 12px; color: var(--wine);
 }
-.nota-study-empty { color: var(--text-dim); text-align: center; padding-top: 30%; }
 .nota-study .cards-nav-btn {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -3466,7 +3479,7 @@ body {
 .nota-study .cards-nav-counter { color: var(--text-dim); }
 @media (max-width: 640px) {
   .nota-study .study-card-inner { height: min(64vh, 520px); min-height: 0; }
-  .nota-study-back.study-card-back { padding: 22px 18px; font-size: 15px; }
+  .nota-study .study-card-face.nota-page { padding: 22px 18px; }
 }
 
 /* ============ Pizarras (board list) ============ */
