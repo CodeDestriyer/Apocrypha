@@ -2499,13 +2499,14 @@ body {
   flex: none;
   width: 42px; height: 42px;
   display: grid; place-items: center;
-  border: 1.5px solid var(--crimson); border-radius: 8px;
-  background: var(--crimson); color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.4); border-radius: 8px;
+  background: linear-gradient(180deg, var(--wine) 0%, var(--wine-deep) 100%);
+  color: var(--cream);
   font-size: 24px; line-height: 1; cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  transition: border-color 0.15s, background 0.15s, transform 0.06s;
+  transition: filter 0.15s, transform 0.06s;
 }
-.tareas-day-arrow:hover { border-color: var(--wine); background: var(--wine); }
+.tareas-day-arrow:hover { filter: brightness(1.25); }
 .tareas-day-arrow:active { transform: scale(0.94); }
 .tareas-day-label {
   min-width: 96px; text-align: center;
