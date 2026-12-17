@@ -62,22 +62,31 @@ function SettingsMenu({ setEditingInfo }) {
 // Two compact stat tiles beside the name: total EUR across the Finanzas
 // accounts, and every card in every deck (the Spanish vocabulary count).
 // Cents are dropped — the tile is a glance, not a ledger.
-function HeroMinis({ profile, t, onNavigate }) {
+function HeroMinis({ profile, t, onNavigate, mobile }) {
   const balance = (Array.isArray(profile.finances) ? profile.finances : [])
     .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
   const words = (Array.isArray(profile.decks) ? profile.decks : [])
     .reduce((sum, d) => sum + (Array.isArray(d.cards) ? d.cards.length : 0), 0);
+  const latest = mobile ? latestEntry(Array.isArray(profile.weight_log) ? profile.weight_log : []) : null;
   const go = (view) => onNavigate && onNavigate(view);
   return (
     <div className="hero-minis">
+      {mobile && (
+        <button type="button" className="hero-mini" onClick={() => go('peso')}>
+          <span className="hero-mini-label">{t('weight.title')}</span>
+          <span className="hero-mini-value">{latest ? `${latest.weight} ${t('body.unit')}` : '—'}</span>
+        </button>
+      )}
       <button type="button" className="hero-mini" onClick={() => go('finanzas')}>
         <span className="hero-mini-label">{t('hero.balance')}</span>
         <span className="hero-mini-value">{Math.round(balance).toLocaleString('es-ES')} €</span>
       </button>
-      <button type="button" className="hero-mini" onClick={() => go('cards')}>
-        <span className="hero-mini-label">{t('hero.words')}</span>
-        <span className="hero-mini-value">{words}</span>
-      </button>
+      {!mobile && (
+        <button type="button" className="hero-mini" onClick={() => go('cards')}>
+          <span className="hero-mini-label">{t('hero.words')}</span>
+          <span className="hero-mini-value">{words}</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -201,8 +210,8 @@ function useFolderCentering(mobile, editingInfo) {
   return { card, head, nav, pad };
 }
 
-// Phone: avatar, name and the same folder tree as the desktop sidebar — the
-// stat tiles and cubes are desktop-only.
+// Phone: avatar, name, Peso/Balance tiles and the same folder tree as the
+// desktop sidebar; the cubes are desktop-only.
 export default function CharacterPage({ onNavigate, mobile = false }) {
   const { profile, update, googleAvatar } = useProfile();
   const { t } = useStrings();
@@ -250,7 +259,7 @@ export default function CharacterPage({ onNavigate, mobile = false }) {
             </h1>
           )}
         </div>
-        {!mobile && <HeroMinis profile={profile} t={t} onNavigate={onNavigate} />}
+        <HeroMinis profile={profile} t={t} onNavigate={onNavigate} mobile={mobile} />
       </div>
       {editingInfo && (
         <button className="settings-done nav-done" onClick={() => setEditingInfo(false)}>
