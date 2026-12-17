@@ -2379,21 +2379,59 @@ body {
 
 .rule-read { padding: 2px 2px 10px; text-align: left; }
 .conocimiento .rule-card-open { display: flex; align-items: center; gap: 7px; }
-.nota-add-btn {
-  flex: 0 0 auto; width: 64px; min-height: 52px; margin-left: auto;
+/* Conocimiento top row: [lupa] [Repasar] [+]. The lupa opens the search
+   field rightwards over Repasar (flex-grow swaps between the two). */
+.nota-side-btn {
+  flex: 0 0 auto; width: 64px; min-height: 52px;
   display: grid; place-items: center;
   border: 1px solid var(--wine); border-radius: 4px;
   background: var(--wine); color: var(--cream);
   font-size: 36px; line-height: 1; font-weight: 300; cursor: pointer;
   transition: background 0.15s;
 }
-.nota-add-btn:hover { background: var(--wine-deep); }
+.nota-side-btn:hover { background: var(--wine-deep); }
+.nota-top-row > .nota-search {
+  position: relative;
+  flex: 0 0 64px; min-width: 64px;
+  display: flex; align-items: stretch;
+  border: 2.5px solid transparent; border-radius: 4px;
+  transition: flex-grow 0.28s ease, border-color 0.2s, background 0.2s;
+}
+.nota-top-row.searching > .nota-search {
+  flex-grow: 1;
+  border-color: var(--wine); background: #ffffff;
+}
+.nota-search .nota-side-btn { margin: -2.5px 0 -2.5px -2.5px; border-radius: 4px 0 0 4px; }
+.nota-top-row:not(.searching) .nota-search .nota-side-btn { margin: -2.5px; border-radius: 4px; }
+.nota-search-input {
+  flex: 1 1 auto; width: 0; min-width: 0;
+  border: none; outline: none; background: transparent;
+  padding: 0 12px; font-size: 17px; color: var(--ink);
+}
+.nota-top-row:not(.searching) .nota-search-input { padding: 0; }
+.nota-search-clear {
+  flex: none; width: 40px; border: none; background: transparent;
+  color: var(--wine); font-size: 24px; cursor: pointer;
+}
+.nota-top-row > .nota-repasar-btn {
+  flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap;
+  transition: flex-grow 0.28s ease, opacity 0.2s, padding 0.28s, border-width 0.28s, margin 0.28s;
+}
+.nota-top-row.searching > .nota-repasar-btn {
+  flex-grow: 0; padding-left: 0; padding-right: 0; border-width: 0;
+  margin-left: -8px; opacity: 0; pointer-events: none;
+}
 .cards-study-btn.nota-repasar-btn {
   background: rgba(110, 36, 19, 0.06); color: var(--wine);
   border: 2.5px solid var(--wine);
   font-size: 24px; padding: 11px 14px;
 }
 .cards-study-btn.nota-repasar-btn:hover { background: rgba(110, 36, 19, 0.11); }
+@media (max-width: 400px) {
+  .nota-side-btn { width: 52px; }
+  .nota-top-row > .nota-search { flex-basis: 52px; min-width: 52px; }
+  .cards-study-btn.nota-repasar-btn { font-size: 19px; letter-spacing: 0.08em; padding-left: 4px; padding-right: 4px; }
+}
 .nota-pin { flex: none; color: var(--gold-dim); transform: rotate(35deg); }
 .nota-ctx-menu { position: fixed; right: auto; min-width: 160px; z-index: 1000; }
 .nota-read-tags {

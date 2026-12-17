@@ -182,7 +182,8 @@ export default function ConocimientoSection({ rootOnBack }) {
   const [tags, setTags] = useState([]);
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState(null);
-  const [filterOpen, setFilterOpen] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -238,11 +239,10 @@ export default function ConocimientoSection({ rootOnBack }) {
   }, [tagCounts, activeTag]);
 
   const toggleTag = (tg) => setActiveTag((a) => (a === tg ? null : tg));
-  // The filter only applies while its panel is open, so no hidden filter can
-  // linger behind a collapsed button.
-  const toggleFilter = () => {
-    if (filterOpen) setActiveTag(null);
-    setFilterOpen((o) => !o);
+  // Closing the search drops the query, so no hidden filter lingers.
+  const toggleSearch = () => {
+    if (searchOpen) { setQuery(''); setSearchOpen(false); }
+    else { setSearchOpen(true); searchRef.current?.focus(); }
   };
 
   const currentNote = (open && open !== 'new') ? (notes.find((r) => r.id === open) ?? null) : null;
@@ -274,7 +274,7 @@ export default function ConocimientoSection({ rootOnBack }) {
     [studying, notes],
   );
   useEffect(() => { if (studying && studyNotes.length === 0) setStudying(null); }, [studying, studyNotes.length]);
-  const showTag = (tg) => { setQuery(''); setActiveTag(tg); setFilterOpen(true); backToList(); };
+  const showTag = (tg) => { setQuery(''); setActiveTag(tg); backToList(); };
 
   const commitRename = () => {
     if (!readingNote) return;
@@ -426,50 +426,39 @@ export default function ConocimientoSection({ rootOnBack }) {
     content = (
       <>
         <div className="cards-global-study">
-          <div className="cards-study-row">
+          <div className={`cards-study-row nota-top-row ${searchOpen ? 'searching' : ''}`}>
+            {notes.length > 0 && (
+              <div className="nota-search">
+                <button className="nota-side-btn" onClick={toggleSearch} aria-label={t('conocimiento.searchPlaceholder')}>
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-3.5-3.5"/>
+                  </svg>
+                </button>
+                <input
+                  ref={searchRef}
+                  className="nota-search-input"
+                  placeholder={t('conocimiento.searchPlaceholder')}
+                  value={query}
+                  tabIndex={searchOpen ? 0 : -1}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') toggleSearch(); }}
+                />
+                {query && (
+                  <button className="nota-search-clear" onClick={() => { setQuery(''); searchRef.current?.focus(); }} aria-label={t('cards.close')}>×</button>
+                )}
+              </div>
+            )}
             {repasoPool.length > 0 && (
-              <button className="cards-study-btn nota-repasar-btn" onClick={startRepaso}>
+              <button className="cards-study-btn nota-repasar-btn" onClick={startRepaso} tabIndex={searchOpen ? -1 : 0}>
                 {t('conocimiento.review')}
               </button>
             )}
-            <button className="nota-add-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
+            <button className="nota-side-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
           </div>
         </div>
 
-        <div className="search-add-row">
-          {notes.length > 0 && (
-            <div className="cards-search open">
-              <svg className="cards-search-glyph" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"/>
-                <path d="m20 20-3.5-3.5"/>
-              </svg>
-              <input
-                className="cards-search-input"
-                placeholder={t('conocimiento.searchPlaceholder')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
-              />
-              {query && (
-                <button className="cards-search-close" onClick={() => setQuery('')} aria-label={t('cards.close')}>×</button>
-              )}
-            </div>
-          )}
-          {allTags.length > 0 && (
-            <button
-              className={`search-filter-btn ${filterOpen ? 'active' : ''}`}
-              onClick={toggleFilter}
-              aria-label={t('cards.filterTags')}
-              title={t('cards.filterTags')}
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>
-              </svg>
-            </button>
-          )}
-        </div>
-
-        {filterOpen && allTags.length > 0 && (
+        {allTags.length > 0 && (
           <div className="cards-tag-study cards-tag-filter">
             <div className="cards-tag-study-chips">
               {allTags.map((tg) => (
