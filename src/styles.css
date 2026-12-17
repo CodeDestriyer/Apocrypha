@@ -2379,9 +2379,9 @@ body {
 
 .rule-read { padding: 2px 2px 10px; text-align: left; }
 .conocimiento .rule-card-open { display: flex; align-items: center; gap: 7px; }
-/* Conocimiento top row: [lupa] [Repasar] [+]. Each side button carries a
-   field that slides out over Repasar — search rightwards from the lupa,
-   quick capture leftwards from the +. flex-grow swaps the space. */
+/* Conocimiento top row: [lupa] [Repasar] [+]. The lupa slides the search
+   field out rightwards over Repasar (flex-grow swaps the space); the + slides
+   the new-note panel in from the right. */
 .nota-side-btn {
   flex: 0 0 auto; width: 64px; min-height: 52px;
   display: grid; place-items: center;
@@ -2403,7 +2403,6 @@ body {
 }
 .nota-slide .nota-side-btn { margin: -2.5px; border-radius: 4px; }
 .nota-slide.is-open .nota-side-btn { margin: -2.5px 0 -2.5px -2.5px; border-radius: 4px 0 0 4px; }
-.nota-slide--end.is-open .nota-side-btn { margin: -2.5px -2.5px -2.5px 0; border-radius: 0 4px 4px 0; }
 .nota-slide-input {
   flex: 1 1 auto; width: 0; min-width: 0;
   border: none; outline: none; background: transparent;
@@ -2415,8 +2414,9 @@ body {
   display: grid; place-items: center;
   color: var(--wine); font-size: 24px; cursor: pointer;
 }
-.nota-slide--end .nota-slide-aux { color: var(--text-dim); }
-.nota-slide--end .nota-slide-aux:hover { color: var(--wine); }
+@keyframes nota-editor-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.nota-editor-in { animation: nota-editor-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.conocimiento { overflow-x: clip; }
 .nota-top-row > .nota-repasar-btn {
   flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap;
   transition: flex-grow 0.28s ease, opacity 0.2s, padding 0.28s, border-width 0.28s, margin 0.28s;
