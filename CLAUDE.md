@@ -172,6 +172,9 @@ both have `pinned` — pinned items head their own list. Pin/move go through
 palette. Events live in `public.calendar_events` (owner-only RLS); a repeating
 event is one row expanded on read by `calendarRecur.js` (shared with the API —
 monthly/yearly clamp to the month's last day). `start_time` null = all-day.
+New events are all-day only (created by clicking a day; the time columns stay
+for older rows). `color` is a palette key (`COLORS` in the section, checked in
+the DB), not a hex. The month view shows one coloured dot per event.
 
 Reminders: Web Push on the morning of each occurrence. Devices subscribe via the
 bell (or on saving an event with "Avisar") into `public.push_subscriptions`

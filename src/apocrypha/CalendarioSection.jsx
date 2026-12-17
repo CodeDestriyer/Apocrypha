@@ -42,6 +42,17 @@ const F_DAY_MONTH = fmt({ day: 'numeric', month: 'long' });
 const weekdayShort = (d) => F_WEEKDAY.format(d).replace('.', '');
 const monthShort = (d) => F_MONTH_SHORT.format(d).replace('.', '');
 
+// Event colours; rows store the key (calendar_events.color has a check on it).
+const COLORS = [
+  ['wine', '#6E2413'],
+  ['olive', '#56703C'],
+  ['ink', '#2E4A6E'],
+  ['ochre', '#B4801F'],
+  ['plum', '#6B3F6E'],
+];
+const COLOR = Object.fromEntries(COLORS);
+const colorOf = (ev) => COLOR[ev.color] || COLOR.wine;
+
 // Monday-first single-letter heads; X for miércoles, as Spanish calendars do.
 const WEEK_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -113,10 +124,9 @@ const Chevron = ({ dir }) => (
 const Icon = ({ d, size = 20 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={d} fill="currentColor" /></svg>
 );
-const I_PLUS = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z';
 const I_BELL = 'M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z';
 const I_BELL_OFF = 'M20 18.69 7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.42v5l-2 2v1h13.73l2 2L21 19.72l-1-1.03zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2zm6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0-.01 0-.01.01L18 14.68z';
-const I_CLOCK = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z';
+const I_PALETTE = 'M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z';
 const I_REPEAT = 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z';
 
 export default function CalendarioSection({ rootOnBack }) {
@@ -141,10 +151,10 @@ export default function CalendarioSection({ rootOnBack }) {
   const today = () => { setDir(0); setCursor(new Date()); };
   const open = (v, date) => { setDir(0); setView(v); if (date) setCursor(date); };
 
-  // New events are all-day. `pickDate` only when no day was clicked (Crear).
+  // New events are all-day, created by clicking a day.
   const create = (date) => setDraft({
-    title: '', day: toISO(date ?? cursor), start_time: null, end_time: null,
-    repeat: 'none', remind: true, pickDate: !date,
+    title: '', day: toISO(date), start_time: null, end_time: null,
+    repeat: 'none', remind: true, color: 'wine',
   });
 
   // Cached per render: a day's occurrences, sorted all-day first.
@@ -186,7 +196,6 @@ export default function CalendarioSection({ rootOnBack }) {
       const k = e.key.toLowerCase();
       if (KEY_VIEW[k]) open(KEY_VIEW[k]);
       else if (k === 't') today();
-      else if (k === 'c') create();
       else if (k === 'j' || k === 'n' || e.key === 'ArrowRight') go(1);
       else if (k === 'k' || k === 'p' || e.key === 'ArrowLeft') go(-1);
       else return;
@@ -220,7 +229,6 @@ export default function CalendarioSection({ rootOnBack }) {
     <div className="cal">
       <header className="cal-head">
         {rootOnBack && <button className="cal-icon-btn cal-back" onClick={rootOnBack} aria-label={t('cal.back')}>←</button>}
-        <button className="cal-create" onClick={() => create()}><Icon d={I_PLUS} size={22} />{t('cal.create')}</button>
         <button className="cal-today" onClick={today}>{t('cal.today')}</button>
         <button className="cal-today-icon" onClick={today} aria-label={t('cal.today')}>
           <span>{now.getDate()}</span>
@@ -256,7 +264,7 @@ export default function CalendarioSection({ rootOnBack }) {
         <div className={`cal-pane ${anim}`} key={key}>
           {view === 'month' && (
             <MonthView cursor={cursor} now={now} onDay={onDay}
-              openDay={(d) => open('day', d)} onCreate={create} onEdit={edit} />
+              openDay={(d) => open('day', d)} onCreate={create} />
           )}
           {view === 'year' && <YearView year={cursor.getFullYear()} now={now} onDay={(d) => open('day', d)} onMonth={(d) => open('month', d)} />}
           {(view === 'week' || view === 'day') && (
@@ -272,8 +280,6 @@ export default function CalendarioSection({ rootOnBack }) {
           )}
         </div>
       </div>
-
-      <button className="cal-fab" onClick={() => create()} aria-label={t('cal.create')}><Icon d={I_PLUS} size={28} /></button>
 
       {draft && (
         <EventDialog
@@ -293,6 +299,7 @@ function EventChip({ ev, onEdit }) {
   return (
     <button
       className={`cal-chip ${timed ? 'timed' : 'allday'}`}
+      style={{ '--ev': colorOf(ev) }}
       onClick={(e) => { e.stopPropagation(); onEdit(ev); }}
     >
       {timed && <span className="cal-chip-dot" />}
@@ -302,34 +309,21 @@ function EventChip({ ev, onEdit }) {
   );
 }
 
-function MonthView({ cursor, now, onDay, openDay, onCreate, onEdit }) {
-  const { t } = useStrings();
+// One dot per event (at most MAX_DOTS), in the event's colour.
+const MAX_DOTS = 4;
+
+function MonthView({ cursor, now, onDay, openDay, onCreate }) {
   const y = cursor.getFullYear(), m = cursor.getMonth();
   const weeks = useMemo(() => monthWeeks(y, m), [y, m]);
-  const gridRef = useRef(null);
-  const [fit, setFit] = useState(3); // chips that fit under the date number
-
-  useLayoutEffect(() => {
-    const el = gridRef.current;
-    if (!el) return undefined;
-    const measure = () => setFit(Math.max(1, Math.floor((el.clientHeight / weeks.length - 32) / 22)));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [weeks.length]);
-
   return (
     <div className="cal-month">
       <div className="cal-month-head">
         {weeks[0].map((d) => <div key={d.getDay()} className="cal-month-wd">{weekdayShort(d)}</div>)}
       </div>
-      <div className="cal-month-grid" ref={gridRef} style={{ gridTemplateRows: `repeat(${weeks.length}, 1fr)` }}>
+      <div className="cal-month-grid" style={{ gridTemplateRows: `repeat(${weeks.length}, 1fr)` }}>
         {weeks.flat().map((d) => {
           const out = d.getMonth() !== m;
           const list = onDay(d);
-          const shown = list.length > fit ? list.slice(0, fit - 1) : list;
-          const more = list.length - shown.length;
           return (
             <div key={d.toDateString()} className={`cal-month-cell ${out ? 'out' : ''}`} onClick={() => onCreate(d)}>
               <button
@@ -339,11 +333,10 @@ function MonthView({ cursor, now, onDay, openDay, onCreate, onEdit }) {
               >
                 {d.getDate() === 1 ? `${d.getDate()} ${monthShort(d)}` : d.getDate()}
               </button>
-              {shown.map((ev) => <EventChip key={ev.id} ev={ev} onEdit={onEdit} />)}
-              {more > 0 && (
-                <button className="cal-more" onClick={(e) => { e.stopPropagation(); openDay(d); }}>
-                  {t('cal.more', { n: more })}
-                </button>
+              {list.length > 0 && (
+                <div className="cal-dots" aria-hidden="true">
+                  {list.slice(0, MAX_DOTS).map((ev) => <span key={ev.id} className="cal-dot" style={{ background: colorOf(ev) }} />)}
+                </div>
               )}
             </div>
           );
@@ -452,6 +445,7 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
                       height: h - 2,
                       left: `calc(${(col / n) * 100}% + 1px)`,
                       width: `calc(${100 / n}% - 4px)`,
+                      '--ev': colorOf(ev),
                     }}
                     onClick={(x) => { x.stopPropagation(); onEdit(ev); }}
                   >
@@ -503,8 +497,7 @@ function YearView({ year, now, onDay, onMonth }) {
 
 function EventDialog({ draft, onClose, onSave, onDelete }) {
   const { t } = useStrings();
-  const { pickDate, ...initial } = draft;
-  const [ev, setEv] = useState(initial);
+  const [ev, setEv] = useState(draft);
   const [menu, setMenu] = useState(false);
   const set = (patch) => setEv((cur) => ({ ...cur, ...patch }));
   const date = fromISO(ev.day);
@@ -543,14 +536,6 @@ function EventDialog({ draft, onClose, onSave, onDelete }) {
           autoFocus
         />
 
-        {pickDate && (
-          <div className="cal-dialog-row">
-            <span className="cal-dialog-icon"><Icon d={I_CLOCK} /></span>
-            <input type="date" className="cal-input" value={ev.day} required
-              onChange={(e) => e.target.value && set({ day: e.target.value })} />
-          </div>
-        )}
-
         <div className="cal-dialog-row">
           <span className="cal-dialog-icon"><Icon d={I_REPEAT} /></span>
           <div className="cal-pick">
@@ -578,6 +563,21 @@ function EventDialog({ draft, onClose, onSave, onDelete }) {
                 </ul>
               </>
             )}
+          </div>
+        </div>
+
+        <div className="cal-dialog-row">
+          <span className="cal-dialog-icon"><Icon d={I_PALETTE} /></span>
+          <div className="cal-swatches" role="radiogroup">
+            {COLORS.map(([k, hex]) => (
+              <button key={k} type="button" role="radio" aria-checked={(ev.color || 'wine') === k}
+                aria-label={t(`cal.color.${k}`)} title={t(`cal.color.${k}`)}
+                className={`cal-swatch ${(ev.color || 'wine') === k ? 'active' : ''}`}
+                style={{ '--sw': hex }}
+                onClick={() => set({ color: k })}>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" fill="currentColor" /></svg>
+              </button>
+            ))}
           </div>
         </div>
 

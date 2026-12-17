@@ -1,6 +1,6 @@
 import { supabase } from '../supabase.js';
 
-const COLS = 'id, title, day, start_time, end_time, repeat, remind';
+const COLS = 'id, title, day, start_time, end_time, repeat, remind, color';
 
 export async function listEvents() {
   const { data, error } = await supabase.from('calendar_events').select(COLS);
@@ -18,7 +18,7 @@ const norm = (r) => ({
 export async function saveEvent(ev) {
   const row = {
     title: ev.title, day: ev.day, start_time: ev.start_time, end_time: ev.end_time,
-    repeat: ev.repeat, remind: ev.remind, updated_at: new Date().toISOString(),
+    repeat: ev.repeat, remind: ev.remind, color: ev.color, updated_at: new Date().toISOString(),
   };
   const q = ev.id
     ? supabase.from('calendar_events').update(row).eq('id', ev.id)
