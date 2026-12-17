@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react';
 
 const DICT = {
   'nav.cards': 'Tarjetas',
-  'nav.idiomas': 'Español',
+  'nav.idiomas': 'Idiomas',
   'nav.tareas': 'Tareas',
   'nav.finanzas': 'Finanzas',
   'hero.balance': 'Balance',
