@@ -174,7 +174,7 @@ event is one row expanded on read by `calendarRecur.js` (shared with the API —
 monthly/yearly clamp to the month's last day). `start_time` null = all-day.
 New events are all-day only (created by clicking a day; the time columns stay
 for older rows). `color` is a palette key (`COLORS` in the section, checked in
-the DB), not a hex. The month view shows one coloured dot per event;
+the DB), not a hex. Month and year views show one coloured dot per event;
 clicking a day with events opens Día, an empty day opens the new-event form.
 
 Reminders: Web Push on the morning of each occurrence. Devices subscribe via the

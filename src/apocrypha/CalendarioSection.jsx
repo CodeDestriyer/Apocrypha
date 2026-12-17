@@ -266,7 +266,7 @@ export default function CalendarioSection({ rootOnBack }) {
             <MonthView cursor={cursor} now={now} onDay={onDay}
               openDay={(d) => open('day', d)} onCreate={create} />
           )}
-          {view === 'year' && <YearView year={cursor.getFullYear()} now={now} onDay={(d) => open('day', d)} onMonth={(d) => open('month', d)} />}
+          {view === 'year' && <YearView year={cursor.getFullYear()} now={now} eventsOn={onDay} onDay={(d) => open('day', d)} onMonth={(d) => open('month', d)} />}
           {(view === 'week' || view === 'day') && (
             <TimeGrid
               days={view === 'day' ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))}
@@ -464,7 +464,7 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
   );
 }
 
-function YearView({ year, now, onDay, onMonth }) {
+function YearView({ year, now, eventsOn, onDay, onMonth }) {
   return (
     <div className="cal-year">
       {Array.from({ length: 12 }, (_, m) => {
@@ -478,6 +478,7 @@ function YearView({ year, now, onDay, onMonth }) {
               {WEEK_LETTERS.map((l, i) => <span key={i} className="cal-mini-wd">{l}</span>)}
               {weeks.flat().map((d) => {
                 const out = d.getMonth() !== m;
+                const list = out ? [] : eventsOn(d);
                 return (
                   <button
                     key={d.toDateString()}
@@ -485,7 +486,14 @@ function YearView({ year, now, onDay, onMonth }) {
                     onClick={() => onDay(d)}
                     tabIndex={out ? -1 : 0}
                     aria-label={F_DAY_FULL.format(d)}
-                  >{d.getDate()}</button>
+                  >
+                    {d.getDate()}
+                    {list.length > 0 && (
+                      <span className="cal-mini-dots" aria-hidden="true">
+                        {list.slice(0, 3).map((ev) => <span key={ev.id} style={{ background: colorOf(ev) }} />)}
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </div>

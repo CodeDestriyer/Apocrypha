@@ -4000,8 +4000,19 @@ button.cal-col-num:hover { background: var(--cal-hover); }
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   justify-items: center;
-  row-gap: 2px;
+  row-gap: 6px;
 }
+.cal-mini-day { position: relative; }
+.cal-mini-dots {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+.cal-mini-dots span { width: 4px; height: 4px; border-radius: 50%; }
 .cal-mini-wd {
   font-size: 10.5px;
   font-weight: 600;
