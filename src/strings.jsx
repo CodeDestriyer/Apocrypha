@@ -29,6 +29,8 @@ const DICT = {
   'nav.conocimiento': 'Conocimiento',
   'nav.pizarras': 'Pizarras',
   'nav.calendario': 'Calendario',
+  'nav.plan': 'Plan',
+  'nav.cerebro': 'Cerebro',
   'cal.today': 'Hoy',
   'cal.day': 'Día',
   'cal.week': 'Semana',
