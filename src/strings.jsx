@@ -282,7 +282,6 @@ const DICT = {
   'install.button': 'Instalar Apocrypha',
   'install.iosHint': 'Toca el botón Compartir de Safari y elige «Añadir a pantalla de inicio».',
   'settings.title': 'Ajustes',
-  'settings.modules': 'Módulos',
   'settings.info': 'Perfil',
   'settings.logout': 'Salir',
   'landing.btn.test': 'Hacer el test',
