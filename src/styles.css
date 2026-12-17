@@ -733,6 +733,59 @@ body {
 
 /* ============ Desktop layout (≥ 1024px) ============ */
 
+/* Folder tree: desktop sidebar + phone Héroe page (NavTree.jsx). */
+.desktop-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.desktop-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  color: var(--text);
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  text-align: left;
+}
+.desktop-nav-item:hover {
+  background: rgba(127, 184, 199, 0.1);
+  color: var(--gold-bright);
+  border-left-color: var(--gold-dim);
+}
+.desktop-nav-item.active {
+  background: rgba(127, 184, 199, 0.18);
+  border-color: rgba(127, 184, 199, 0.32);
+  border-left-color: var(--gold);
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+.desktop-nav-item.active .desktop-nav-icon {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(240, 246, 250, 0.4);
+}
+.desktop-nav-icon {
+  width: 24px;
+  text-align: center;
+  color: var(--gold);
+  font-size: 18px;
+  flex-shrink: 0;
+  transition: color 0.15s, text-shadow 0.15s;
+}
+
+
 @media (min-width: 1024px) {
   html, body, #root { overflow: hidden; }
 
@@ -780,57 +833,6 @@ body {
   .desktop-brand:hover .desktop-brand-text {
     text-shadow: 0 0 26px rgba(127, 184, 199, 0.7), 0 2px 0 rgba(0,0,0,0.6);
     transform: scale(1.02);
-  }
-
-  .desktop-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .desktop-nav-item {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
-    background: transparent;
-    border: 1px solid transparent;
-    border-left: 3px solid transparent;
-    border-radius: 8px;
-    color: var(--text);
-    font-family: 'Cinzel', serif;
-    font-weight: 600;
-    font-size: 16px;
-    letter-spacing: 0.08em;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
-    text-align: left;
-  }
-  .desktop-nav-item:hover {
-    background: rgba(127, 184, 199, 0.1);
-    color: var(--gold-bright);
-    border-left-color: var(--gold-dim);
-  }
-  .desktop-nav-item.active {
-    background: rgba(127, 184, 199, 0.18);
-    border-color: rgba(127, 184, 199, 0.32);
-    border-left-color: var(--gold);
-    color: var(--gold-bright);
-    font-weight: 700;
-  }
-  .desktop-nav-item.active .desktop-nav-icon {
-    color: var(--gold-bright);
-    text-shadow: 0 0 10px rgba(240, 246, 250, 0.4);
-  }
-  .desktop-nav-icon {
-    width: 24px;
-    text-align: center;
-    color: var(--gold);
-    font-size: 18px;
-    flex-shrink: 0;
-    transition: color 0.15s, text-shadow 0.15s;
   }
 
   .desktop-sidebar-footer {
@@ -2743,7 +2745,16 @@ body {
 }
 .desktop-nav-caret.open { transform: rotate(90deg); }
 /* Folders in dusty rose, pages in white Garamond — two levels told apart by hue. */
-.desktop-sidebar { --folder: #EDB3B3; }
+.desktop-sidebar, .hero-nav { --folder: #EDB3B3; }
+/* Phone Héroe: the sidebar's wine rail as a panel under the name. */
+.hero-nav {
+  margin-top: 18px;
+  padding: 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--wine) 0%, var(--wine-deep) 100%);
+  text-align: left;
+}
+.hero-nav .desktop-nav-item { width: 100%; -webkit-tap-highlight-color: transparent; }
 .desktop-nav-parent,
 .desktop-nav-parent .desktop-nav-icon,
 .desktop-nav-parent:hover { color: var(--folder); }
@@ -4359,3 +4370,7 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 }
 @keyframes cal-sheet { from { transform: translateY(40px); opacity: 0; } }
 .cal-month-cell.out .cal-dots { opacity: 0.45; }
+/* Touch: no sticky hover highlight on the folder you just tapped. */
+@media (hover: none) {
+  .hero-nav .desktop-nav-item:hover:not(.active) { background: transparent; border-left-color: transparent; }
+}

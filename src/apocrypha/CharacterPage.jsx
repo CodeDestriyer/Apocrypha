@@ -3,81 +3,11 @@ import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import { signOut } from '../supabase.js';
 import InstallAppButton from '../InstallAppButton.jsx';
+import NavTree from '../NavTree.jsx';
 import { WeightGraph, latestEntry } from './weightChart.jsx';
 import { typeOf, TaskShape, todayISO, taskDay, TYPE_ORDER, isRestDay } from './taskTypes.jsx';
 
-const NAV = [
-  { id: 'tareas', labelKey: 'nav.tareas', icon: '✓', summary: (p) => {
-    const today = todayISO();
-    const tasks = (Array.isArray(p.tasks) ? p.tasks : []).filter((x) => taskDay(x) === today);
-    return tasks.length ? `${tasks.filter((x) => x.done).length}/${tasks.length}` : '—';
-  } },
-  { id: 'idiomas', labelKey: 'nav.idiomas', icon: '✦', summary: (p) => (p.decks ?? []).reduce((s, d) => s + (d.cards ?? []).length, 0) },
-  { id: 'finanzas', labelKey: 'nav.finanzas', icon: '€', summary: (p) => {
-    const list = Array.isArray(p.finances) ? p.finances : [];
-    if (!list.length) return '—';
-    const total = list.reduce((s, f) => s + (Number(f.amount) || 0), 0);
-    return `${Math.round(total).toLocaleString('es-ES')} €`;
-  } },
-  { id: 'conocimiento', labelKey: 'nav.conocimiento', icon: '◆', summary: (p) => {
-    const n = (Array.isArray(p.notes) ? p.notes : []).length;
-    return n || '—';
-  } },
-  { id: 'pizarras', labelKey: 'nav.pizarras', icon: '▦', summary: () => '—' },
-  { id: 'calendario', labelKey: 'nav.calendario', icon: '▤', summary: () =>
-    new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '') },
-  { id: 'salud', labelKey: 'nav.salud', icon: '✚', summary: () => '—' },
-];
-const NAV_BY_ID = Object.fromEntries(NAV.map((n) => [n.id, n]));
-const DEFAULT_ORDER = NAV.map((n) => n.id);
-const DEFAULT_HIDDEN = [];
-
-const PREFS_KEY = 'lr.modulePrefs';
-
-function reconcilePrefs(stored) {
-  const knownInOrder = (stored?.order ?? []).filter((id) => NAV_BY_ID[id]);
-  const missing = DEFAULT_ORDER.filter((id) => !knownInOrder.includes(id));
-  const baseHidden = stored?.hidden
-    ? stored.hidden.filter((id) => NAV_BY_ID[id])
-    : [...DEFAULT_HIDDEN];
-  // Newly-introduced modules that ship hidden-by-default get hidden
-  // for existing users too, so they have to opt-in explicitly.
-  const newlyHidden = missing.filter((id) => DEFAULT_HIDDEN.includes(id) && !baseHidden.includes(id));
-  return {
-    order: [...knownInOrder, ...missing],
-    hidden: [...baseHidden, ...newlyHidden],
-  };
-}
-
-function readLegacyPrefs() {
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-
-function useModulePrefs() {
-  const { profile, update } = useProfile();
-  const stored = profile?.module_prefs ?? null;
-
-  useEffect(() => {
-    if (stored) return;
-    const legacy = readLegacyPrefs();
-    if (legacy && (legacy.order?.length || legacy.hidden?.length)) {
-      update({ module_prefs: reconcilePrefs(legacy) });
-      try { localStorage.removeItem(PREFS_KEY); } catch {}
-    }
-  }, [stored]);
-
-  const prefs = reconcilePrefs(stored);
-  const setPrefs = (next) => {
-    const value = typeof next === 'function' ? next(prefs) : next;
-    update({ module_prefs: reconcilePrefs(value) });
-  };
-  return [prefs, setPrefs];
-}
-
-function SettingsMenu({ setEditing, setEditingInfo }) {
+function SettingsMenu({ setEditingInfo }) {
   const { t } = useStrings();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -93,10 +23,6 @@ function SettingsMenu({ setEditing, setEditingInfo }) {
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
 
-  const openModules = () => {
-    setEditing(true);
-    setOpen(false);
-  };
   const openInfo = () => {
     setEditingInfo(true);
     setOpen(false);
@@ -118,10 +44,6 @@ function SettingsMenu({ setEditing, setEditingInfo }) {
             <span>{t('settings.info')}</span>
             <span className="settings-row-value">›</span>
           </button>
-          <button className="settings-row" onClick={openModules}>
-            <span>{t('settings.modules')}</span>
-            <span className="settings-row-value">›</span>
-          </button>
           <InstallAppButton variant="row" />
           <div className="settings-sep" />
           <button className="settings-row settings-logout" onClick={() => signOut()}>
@@ -131,110 +53,6 @@ function SettingsMenu({ setEditing, setEditingInfo }) {
         </div>
       )}
     </div>
-  );
-}
-
-function NavGrid({ profile, onNavigate, prefs, setPrefs, editing, setEditing }) {
-  const { t } = useStrings();
-  const gridRef = useRef(null);
-  const dragState = useRef(null);
-  const [dragId, setDragId] = useState(null);
-
-  // Editing shows every module (so hidden ones can be toggled back on);
-  // browsing shows only the visible ones.
-  const renderedIds = editing
-    ? prefs.order.filter((id) => NAV_BY_ID[id])
-    : prefs.order.filter((id) => NAV_BY_ID[id] && !prefs.hidden.includes(id));
-
-  const toggleHidden = (id) =>
-    setPrefs((p) => {
-      const isHidden = p.hidden.includes(id);
-      return { ...p, hidden: isHidden ? p.hidden.filter((x) => x !== id) : [...p.hidden, id] };
-    });
-
-  const onPointerDown = (e, id) => {
-    if (!editing) return;
-    if (e.target.closest('.nav-check')) return;
-    e.preventDefault();
-    const card = e.currentTarget;
-    card.setPointerCapture?.(e.pointerId);
-    dragState.current = { id, pointerId: e.pointerId, card };
-    setDragId(id);
-  };
-
-  const onPointerMove = (e) => {
-    const st = dragState.current;
-    if (!st || st.pointerId !== e.pointerId) return;
-    const grid = gridRef.current;
-    if (!grid) return;
-    const cards = Array.from(grid.querySelectorAll('.nav-card'));
-    const target = cards.find((c) => {
-      if (c === st.card) return false;
-      const r = c.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    });
-    if (target) {
-      const targetId = target.dataset.id;
-      setPrefs((p) => {
-        const order = [...p.order];
-        const from = order.indexOf(st.id);
-        const to = order.indexOf(targetId);
-        if (from === -1 || to === -1 || from === to) return p;
-        order.splice(from, 1);
-        order.splice(to, 0, st.id);
-        return { ...p, order };
-      });
-    }
-  };
-
-  const onPointerUp = (e) => {
-    const st = dragState.current;
-    if (!st || st.pointerId !== e.pointerId) return;
-    st.card.releasePointerCapture?.(e.pointerId);
-    dragState.current = null;
-    setDragId(null);
-  };
-
-  return (
-    <>
-      <div className={`nav-grid ${editing ? 'editing' : ''}`} ref={gridRef}>
-        {renderedIds.map((id) => {
-          const n = NAV_BY_ID[id];
-          const isHidden = prefs.hidden.includes(id);
-          return (
-            <button
-              key={id}
-              data-id={id}
-              className={`nav-card ${editing ? 'wobble' : ''} ${dragId === id ? 'dragging' : ''} ${editing && isHidden ? 'hidden-module' : ''}`}
-              onClick={() => { if (!editing) onNavigate(id); }}
-              onPointerDown={(e) => onPointerDown(e, id)}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-            >
-              {editing && (
-                <span
-                  className={`nav-check ${isHidden ? 'off' : 'on'}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => { e.stopPropagation(); toggleHidden(id); }}
-                  role="checkbox"
-                  aria-checked={!isHidden}
-                >{!isHidden && <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}</span>
-              )}
-              <span className="nav-icon">{n.icon}</span>
-              <span className="nav-label">{t(n.labelKey)}</span>
-              <span className="nav-summary">{n.summary(profile)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {editing && (
-        <button className="settings-done nav-done" onClick={() => setEditing(false)}>
-          {t('settings.done')}
-        </button>
-      )}
-    </>
   );
 }
 
@@ -354,11 +172,11 @@ function HeroCubes({ t, onNavigate, log, tasks, onToggleTask, onMissTask }) {
   );
 }
 
-export default function CharacterPage({ onNavigate, hideNav = false, showNav = true, extra = null }) {
+// Phone: avatar, name and the same folder tree as the desktop sidebar — the
+// stat tiles and cubes are desktop-only.
+export default function CharacterPage({ onNavigate, mobile = false }) {
   const { profile, update, googleAvatar } = useProfile();
   const { t } = useStrings();
-  const [prefs, setPrefs] = useModulePrefs();
-  const [editing, setEditing] = useState(false);
   const [editingInfo, setEditingInfo] = useState(false);
 
   const setName = (name) => update({ name });
@@ -378,7 +196,7 @@ export default function CharacterPage({ onNavigate, hideNav = false, showNav = t
 
   return (
     <div className="card character-card">
-      <SettingsMenu setEditing={setEditing} setEditingInfo={setEditingInfo} />
+      <SettingsMenu setEditingInfo={setEditingInfo} />
       <div className="char-layout">
         <div className="avatar avatar-big">
           {googleAvatar ? (
@@ -402,7 +220,7 @@ export default function CharacterPage({ onNavigate, hideNav = false, showNav = t
             </h1>
           )}
         </div>
-        <HeroMinis profile={profile} t={t} onNavigate={onNavigate} />
+        {!mobile && <HeroMinis profile={profile} t={t} onNavigate={onNavigate} />}
       </div>
       {editingInfo && (
         <button className="settings-done nav-done" onClick={() => setEditingInfo(false)}>
@@ -410,22 +228,13 @@ export default function CharacterPage({ onNavigate, hideNav = false, showNav = t
         </button>
       )}
 
-      <HeroCubes t={t} onNavigate={onNavigate} log={weightLog} tasks={tasks} onToggleTask={toggleTask} onMissTask={missTask} />
-
-      {!hideNav && (showNav || editing) && <div className="divider" />}
-
-      {!hideNav && (showNav || editing) && (
-        <NavGrid
-          profile={profile}
-          onNavigate={onNavigate}
-          prefs={prefs}
-          setPrefs={setPrefs}
-          editing={editing}
-          setEditing={setEditing}
-        />
+      {mobile ? (
+        <div className="hero-nav">
+          <NavTree view="home" setView={onNavigate} />
+        </div>
+      ) : (
+        <HeroCubes t={t} onNavigate={onNavigate} log={weightLog} tasks={tasks} onToggleTask={toggleTask} onMissTask={missTask} />
       )}
-
-      {extra}
     </div>
   );
 }
