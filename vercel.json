@@ -60,6 +60,10 @@
     {
       "path": "/api/bank",
       "schedule": "17 5 * * *"
+    },
+    {
+      "path": "/api/push",
+      "schedule": "23 7 * * *"
     }
   ]
 }

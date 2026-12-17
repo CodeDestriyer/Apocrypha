@@ -30,7 +30,8 @@ Modules:
   - `board/geometry.js` — outlines, connector routing, resize, smart guides.
   - `board/items.jsx` / `board/chrome.jsx` — item renderers / toolbars.
 - `CalendarioSection.jsx` — Calendario: Google-Calendar-style Día / Semana /
-  Mes / Año views over an empty grid. View-only for now, no events or storage.
+  Mes / Año views; events in `calendar_events` with repeat and morning push
+  reminders (`calendarStore.js`, `calendarRecur.js`, `../../api/push.js`).
 - `SubPage.jsx` — shared header/back chrome for the sub-screens above.
 
 Shared between the two notes sections — narrow, generic pieces only, none of

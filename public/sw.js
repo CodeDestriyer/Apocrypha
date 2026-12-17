@@ -81,3 +81,25 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(cacheFirst(req, CACHE));
   }
 });
+
+// Calendario reminders (api/push.js).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Apocrypha', {
+    body: d.body || '',
+    tag: d.tag,
+    icon: '/varkanis-logo-192.png',
+    badge: '/varkanis-logo-192.png',
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = wins.find((w) => new URL(w.url).pathname.startsWith('/apocrypha')) || wins[0];
+    if (app) return app.focus();
+    return self.clients.openWindow('/apocrypha/');
+  })());
+});

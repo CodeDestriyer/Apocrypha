@@ -166,6 +166,24 @@ set null, so deleting a folder drops its boards to the root). Boards and folders
 both have `pinned` — pinned items head their own list. Pin/move go through
 `setBoardMeta()`, which doesn't bump `updated_at`.
 
+## Calendario (Héroe › Calendario)
+
+`src/apocrypha/CalendarioSection.jsx`, Google-Calendar layout in the app's
+palette. Events live in `public.calendar_events` (owner-only RLS); a repeating
+event is one row expanded on read by `calendarRecur.js` (shared with the API —
+monthly/yearly clamp to the month's last day). `start_time` null = all-day.
+
+Reminders: Web Push on the morning of each occurrence. Devices subscribe via the
+bell (or on saving an event with "Avisar") into `public.push_subscriptions`
+(endpoint, keys, tz). `api/push.js` serves the VAPID public key (`?key`) and is
+hit daily by a Vercel cron (07:23 UTC, ≈08–09 Madrid; Hobby fires within that
+hour). It pushes each due event once per day (`notified_on`) and drops 404/410
+subscriptions. On iPhone push only works in the home-screen PWA (iOS 16.4+).
+
+Env (Vercel): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push
+generate-vapid-keys`), plus the existing `CRON_SECRET`. Rotating the keys
+invalidates every subscription.
+
 ## Finanzas bank sync (Enable Banking)
 
 Admin-only: the Enable Banking app runs in free "restricted" mode, which only
