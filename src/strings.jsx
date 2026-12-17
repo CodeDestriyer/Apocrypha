@@ -40,7 +40,6 @@ const DICT = {
   'cal.create': 'Crear',
   'cal.titlePh': 'Añade un título',
   'cal.untitled': '(Sin título)',
-  'cal.allDay': 'Todo el día',
   'cal.repeat.none': 'No se repite',
   'cal.repeat.daily': 'Cada día',
   'cal.repeat.weekly': 'Cada semana, el {wd}',

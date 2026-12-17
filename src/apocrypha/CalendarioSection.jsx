@@ -141,11 +141,10 @@ export default function CalendarioSection({ rootOnBack }) {
   const today = () => { setDir(0); setCursor(new Date()); };
   const open = (v, date) => { setDir(0); setView(v); if (date) setCursor(date); };
 
-  const create = (date, hour) => setDraft({
-    title: '', day: toISO(date ?? cursor),
-    start_time: hour == null ? null : fromMin(hour * 60),
-    end_time: hour == null ? null : fromMin(Math.min(hour * 60 + 60, 23 * 60 + 59)),
-    repeat: 'none', remind: true,
+  // New events are all-day. `pickDate` only when no day was clicked (Crear).
+  const create = (date) => setDraft({
+    title: '', day: toISO(date ?? cursor), start_time: null, end_time: null,
+    repeat: 'none', remind: true, pickDate: !date,
   });
 
   // Cached per render: a day's occurrences, sorted all-day first.
@@ -403,10 +402,6 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
 
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_PX;
   const single = days.length === 1;
-  const slotClick = (d) => (e) => {
-    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    onCreate(d, Math.min(23, Math.max(0, Math.floor(y / HOUR_PX))));
-  };
 
   return (
     <div className={`cal-time ${single ? 'single' : ''}`} style={{ '--cols': days.length, '--hour': `${HOUR_PX}px` }}>
@@ -445,7 +440,7 @@ function TimeGrid({ days, now, scrollTop, openDay, onDay, onCreate, onEdit }) {
             ))}
           </div>
           {days.map((d) => (
-            <div key={d.toDateString()} className="cal-col" onClick={slotClick(d)}>
+            <div key={d.toDateString()} className="cal-col" onClick={() => onCreate(d)}>
               {layoutDay(onDay(d)).map(({ ev, s, e, col, n }) => {
                 const h = Math.max(((e - s) / 60) * HOUR_PX, 20);
                 return (
@@ -508,42 +503,34 @@ function YearView({ year, now, onDay, onMonth }) {
 
 function EventDialog({ draft, onClose, onSave, onDelete }) {
   const { t } = useStrings();
-  const [ev, setEv] = useState(draft);
+  const { pickDate, ...initial } = draft;
+  const [ev, setEv] = useState(initial);
+  const [menu, setMenu] = useState(false);
   const set = (patch) => setEv((cur) => ({ ...cur, ...patch }));
   const date = fromISO(ev.day);
-  const allDay = !ev.start_time;
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (menu) setMenu(false); else onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, menu]);
 
-  const setAllDay = (on) => set(on
-    ? { start_time: null, end_time: null }
-    : { start_time: '09:00', end_time: '10:00' });
-  const setStart = (v) => {
-    if (!v) return;
-    // Keep the duration when the start moves, like Google.
-    const dur = ev.start_time && ev.end_time ? toMin(ev.end_time) - toMin(ev.start_time) : 60;
-    set({ start_time: v, end_time: fromMin(Math.min(toMin(v) + Math.max(dur, 15), 23 * 60 + 59)) });
-  };
   const submit = (e) => {
     e.preventDefault();
-    const out = { ...ev, title: ev.title.trim() };
-    if (out.start_time && (!out.end_time || toMin(out.end_time) <= toMin(out.start_time))) {
-      out.end_time = fromMin(Math.min(toMin(out.start_time) + 60, 23 * 60 + 59));
-    }
-    onSave(out);
+    onSave({ ...ev, title: ev.title.trim() });
   };
 
-  const repeatLabel = {
-    none: t('cal.repeat.none'),
-    daily: t('cal.repeat.daily'),
-    weekly: t('cal.repeat.weekly', { wd: F_WEEKDAY_LONG.format(date) }),
-    monthly: t('cal.repeat.monthly', { d: date.getDate() }),
-    yearly: t('cal.repeat.yearly', { date: F_DAY_MONTH.format(date) }),
-  };
+  const repeats = [
+    ['none', t('cal.repeat.none')],
+    ['daily', t('cal.repeat.daily')],
+    ['weekly', t('cal.repeat.weekly', { wd: F_WEEKDAY_LONG.format(date) })],
+    ['monthly', t('cal.repeat.monthly', { d: date.getDate() })],
+    ['yearly', t('cal.repeat.yearly', { date: F_DAY_MONTH.format(date) })],
+  ];
+  const current = repeats.find(([k]) => k === ev.repeat) ?? repeats[0];
 
   return (
     <div className="cal-dialog-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -556,34 +543,42 @@ function EventDialog({ draft, onClose, onSave, onDelete }) {
           autoFocus
         />
 
-        <div className="cal-dialog-row">
-          <span className="cal-dialog-icon"><Icon d={I_CLOCK} /></span>
-          <div className="cal-dialog-fields">
-            <div className="cal-dialog-line">
-              <input type="date" className="cal-input" value={ev.day} required
-                onChange={(e) => e.target.value && set({ day: e.target.value })} />
-              {!allDay && (
-                <>
-                  <input type="time" className="cal-input" value={ev.start_time} step="300"
-                    onChange={(e) => setStart(e.target.value)} />
-                  <span className="cal-dash">–</span>
-                  <input type="time" className="cal-input" value={ev.end_time || ''} step="300"
-                    onChange={(e) => e.target.value && set({ end_time: e.target.value })} />
-                </>
-              )}
-            </div>
-            <label className="cal-check">
-              <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
-              <span>{t('cal.allDay')}</span>
-            </label>
+        {pickDate && (
+          <div className="cal-dialog-row">
+            <span className="cal-dialog-icon"><Icon d={I_CLOCK} /></span>
+            <input type="date" className="cal-input" value={ev.day} required
+              onChange={(e) => e.target.value && set({ day: e.target.value })} />
           </div>
-        </div>
+        )}
 
         <div className="cal-dialog-row">
           <span className="cal-dialog-icon"><Icon d={I_REPEAT} /></span>
-          <select className="cal-input cal-select" value={ev.repeat} onChange={(e) => set({ repeat: e.target.value })}>
-            {Object.entries(repeatLabel).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
+          <div className="cal-pick">
+            <button type="button" className={`cal-pick-btn ${menu ? 'open' : ''}`}
+              onClick={() => setMenu((m) => !m)} aria-haspopup="listbox" aria-expanded={menu}>
+              <span>{current[1]}</span>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 10l5 5 5-5z" fill="currentColor" /></svg>
+            </button>
+            {menu && (
+              <>
+                <div className="cal-pick-backdrop" onMouseDown={() => setMenu(false)} />
+                <ul className="cal-pick-menu" role="listbox">
+                  {repeats.map(([k, label]) => (
+                    <li key={k}>
+                      <button type="button" role="option" aria-selected={k === ev.repeat}
+                        className={`cal-pick-item ${k === ev.repeat ? 'active' : ''}`}
+                        onClick={() => { set({ repeat: k }); setMenu(false); }}>
+                        <span>{label}</span>
+                        {k === ev.repeat && (
+                          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" fill="currentColor" /></svg>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="cal-dialog-row">
