@@ -4374,6 +4374,13 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 /* Phone Héroe: the sidebar's folder tree as plain tiles on the card, in the
    look of the old module grid. Sits last so it wins over the rail colours. */
 .hero-nav { margin-top: 18px; text-align: left; }
+/* Card fills the screen; the folders sit at the bottom, under the thumb. */
+.character-card--mobile {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.character-card--mobile .hero-nav { margin-top: auto; padding-top: 18px; }
 .hero-nav .desktop-nav { gap: 10px; }
 .hero-nav .desktop-nav-item {
   width: 100%;

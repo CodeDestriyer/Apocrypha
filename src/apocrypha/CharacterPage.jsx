@@ -195,7 +195,7 @@ export default function CharacterPage({ onNavigate, mobile = false }) {
     });
 
   return (
-    <div className="card character-card">
+    <div className={`card character-card ${mobile ? 'character-card--mobile' : ''}`}>
       <SettingsMenu setEditingInfo={setEditingInfo} />
       <div className="char-layout">
         <div className="avatar avatar-big">
