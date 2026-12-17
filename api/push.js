@@ -7,13 +7,14 @@
 // pushed at most once per day (notified_on), so a retried cron doesn't repeat.
 import webpush from 'web-push';
 import { admin } from './_lib/supabase.js';
+import { secret } from './_lib/secrets.js';
 import { occursOn } from '../src/apocrypha/calendarRecur.js';
 
 const SUBJECT = 'https://www.varkanis.com';
 
-function vapid() {
-  const pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
-  if (!pub || !priv) throw new Error('vapid_env_missing');
+async function vapid() {
+  const [pub, priv] = await Promise.all([secret('VAPID_PUBLIC_KEY'), secret('VAPID_PRIVATE_KEY')]);
+  if (!pub || !priv) throw new Error('vapid_missing');
   webpush.setVapidDetails(SUBJECT, pub, priv);
 }
 
@@ -23,7 +24,7 @@ const todayIn = (tz) => {
 };
 
 async function sendAll() {
-  vapid();
+  await vapid();
   const db = admin();
   const { data: subs, error: e1 } = await db.from('push_subscriptions').select('*');
   if (e1) throw e1;
@@ -75,12 +76,12 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
   try {
     if (req.query?.key !== undefined) {
-      const key = process.env.VAPID_PUBLIC_KEY;
-      if (!key) return res.status(503).json({ error: 'vapid_env_missing' });
+      const key = await secret('VAPID_PUBLIC_KEY');
+      if (!key) return res.status(503).json({ error: 'vapid_missing' });
       return res.status(200).json({ key });
     }
-    const secret = process.env.CRON_SECRET;
-    if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    const cron = process.env.CRON_SECRET;
+    if (!cron || req.headers.authorization !== `Bearer ${cron}`) {
       return res.status(401).json({ error: 'unauthorized' });
     }
     return res.status(200).json({ sent: await sendAll() });

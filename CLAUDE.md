@@ -180,9 +180,21 @@ hit daily by a Vercel cron (07:23 UTC, ≈08–09 Madrid; Hobby fires within tha
 hour). It pushes each due event once per day (`notified_on`) and drops 404/410
 subscriptions. On iPhone push only works in the home-screen PWA (iOS 16.4+).
 
-Env (Vercel): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push
-generate-vapid-keys`), plus the existing `CRON_SECRET`. Rotating the keys
-invalidates every subscription.
+Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push
+generate-vapid-keys`) live in `app_secrets` (see Secrets below), plus the
+existing `CRON_SECRET` env var. Rotating the keys invalidates every subscription.
+
+## Secrets
+
+Server code reads secrets through `secret(name)` in `api/_lib/secrets.js`: a
+Vercel env var of that name wins; if unset, the value comes from
+`public.app_secrets` (`name`, `value`; RLS on with no policies, so service role
+only). Set or rotate one there with SQL via the Supabase MCP, with no redeploy.
+Currently in `app_secrets`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`. Everything
+else (Paddle, Supabase, Enable Banking, `CRON_SECRET`, all `VITE_*`) is a
+Vercel env var — `VITE_*` must be, since it's baked in at build time.
+Older APIs read `process.env` directly; that's fine, move them to `secret()`
+only if a secret of theirs needs to live in the table.
 
 ## Finanzas bank sync (Enable Banking)
 
