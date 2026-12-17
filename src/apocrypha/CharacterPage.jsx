@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import { signOut } from '../supabase.js';
@@ -172,12 +172,42 @@ function HeroCubes({ t, onNavigate, log, tasks, onToggleTask, onMissTask }) {
   );
 }
 
+// Phone: centre the folders as if all were closed, so opening one only grows
+// the list downward instead of shifting it up.
+function useFolderCentering(mobile, editingInfo) {
+  const card = useRef(null);
+  const head = useRef(null);
+  const nav = useRef(null);
+  const [pad, setPad] = useState(18);
+  useLayoutEffect(() => {
+    if (!mobile) return;
+    const fit = () => {
+      if (!card.current || !head.current || !nav.current) return;
+      const cs = getComputedStyle(card.current);
+      const bottom = card.current.getBoundingClientRect().top + parseFloat(cs.minHeight)
+        - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+      const parents = nav.current.querySelectorAll('.desktop-nav-parent');
+      const gap = parseFloat(getComputedStyle(nav.current.firstElementChild).rowGap) || 0;
+      let closed = gap * (parents.length - 1);
+      parents.forEach((p) => { closed += p.offsetHeight; });
+      const free = bottom - head.current.getBoundingClientRect().bottom - closed;
+      setPad(Math.max(18, Math.floor(free / 2)));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    document.fonts?.ready.then(fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [mobile, editingInfo]);
+  return { card, head, nav, pad };
+}
+
 // Phone: avatar, name and the same folder tree as the desktop sidebar — the
 // stat tiles and cubes are desktop-only.
 export default function CharacterPage({ onNavigate, mobile = false }) {
   const { profile, update, googleAvatar } = useProfile();
   const { t } = useStrings();
   const [editingInfo, setEditingInfo] = useState(false);
+  const navTop = useFolderCentering(mobile, editingInfo);
 
   const setName = (name) => update({ name });
 
@@ -195,9 +225,9 @@ export default function CharacterPage({ onNavigate, mobile = false }) {
     });
 
   return (
-    <div className={`card character-card ${mobile ? 'character-card--mobile' : ''}`}>
+    <div ref={navTop.card} className={`card character-card ${mobile ? 'character-card--mobile' : ''}`}>
       <SettingsMenu setEditingInfo={setEditingInfo} />
-      <div className="char-layout">
+      <div className="char-layout" ref={navTop.head}>
         <div className="avatar avatar-big">
           {googleAvatar ? (
             <img className="avatar-img" src={googleAvatar} alt="Avatar de usuario — Varkanis" referrerPolicy="no-referrer" />
@@ -229,7 +259,7 @@ export default function CharacterPage({ onNavigate, mobile = false }) {
       )}
 
       {mobile ? (
-        <div className="hero-nav">
+        <div className="hero-nav" ref={navTop.nav} style={{ paddingTop: navTop.pad }}>
           <NavTree view="home" setView={onNavigate} />
         </div>
       ) : (
