@@ -24,6 +24,8 @@ const NAV = [
     return n || '—';
   } },
   { id: 'pizarras', labelKey: 'nav.pizarras', icon: '▦', summary: () => '—' },
+  { id: 'calendario', labelKey: 'nav.calendario', icon: '▤', summary: () =>
+    new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '') },
   { id: 'salud', labelKey: 'nav.salud', icon: '✚', summary: () => '—' },
 ];
 const NAV_BY_ID = Object.fromEntries(NAV.map((n) => [n.id, n]));
