@@ -2388,8 +2388,12 @@ body {
   transition: background 0.15s;
 }
 .nota-add-btn:hover { background: var(--wine-deep); }
-.cards-study-btn.nota-repasar-btn { background: #ffffff; color: var(--wine); border: 1px solid var(--wine); }
-.cards-study-btn.nota-repasar-btn:hover { background: rgba(110, 36, 19, 0.05); }
+.cards-study-btn.nota-repasar-btn {
+  background: rgba(110, 36, 19, 0.06); color: var(--wine);
+  border: 2.5px solid var(--wine);
+  font-size: 24px; padding: 11px 14px;
+}
+.cards-study-btn.nota-repasar-btn:hover { background: rgba(110, 36, 19, 0.11); }
 .nota-pin { flex: none; color: var(--gold-dim); transform: rotate(35deg); }
 .nota-ctx-menu { position: fixed; right: auto; min-width: 160px; z-index: 1000; }
 .nota-read-tags {

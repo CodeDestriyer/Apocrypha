@@ -429,7 +429,7 @@ export default function ConocimientoSection({ rootOnBack }) {
           <div className="cards-study-row">
             {repasoPool.length > 0 && (
               <button className="cards-study-btn nota-repasar-btn" onClick={startRepaso}>
-                {t('conocimiento.review')} · {repasoPool.length}
+                {t('conocimiento.review')}
               </button>
             )}
             <button className="nota-add-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
