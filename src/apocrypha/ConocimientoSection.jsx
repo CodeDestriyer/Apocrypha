@@ -442,9 +442,9 @@ export default function ConocimientoSection({ rootOnBack }) {
 
     content = (
       <>
-        {notes.length > 0 && (
-          <div className="cards-global-study">
-            {!studyExpanded ? (
+        <div className="cards-global-study">
+          <div className="cards-study-row">
+            {notes.length > 0 && (!studyExpanded ? (
               <button
                 className="cards-study-btn"
                 onClick={() => { if (allTags.length) setStudyExpanded(true); else startStudy(); }}
@@ -463,25 +463,26 @@ export default function ConocimientoSection({ rootOnBack }) {
                   {t('cards.studyTag')}
                 </button>
               </div>
-            )}
-            {studyExpanded && studyTagsOpen && (
-              <div className="cards-tag-study">
-                <div className="cards-tag-study-chips">
-                  {noTagCount > 0 && (
-                    <button className="cards-tag-study-chip cards-tag-study-chip--none" onClick={() => startStudy(NO_TAG)}>
-                      {t('cards.noTag')}<span className="cards-tag-study-count">{noTagCount}</span>
-                    </button>
-                  )}
-                  {allTags.map((tg) => (
-                    <button key={tg} className="cards-tag-study-chip" onClick={() => startStudy(tg)}>
-                      #{tg}<span className="cards-tag-study-count">{tagCounts.get(tg)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            ))}
+            <button className="nota-add-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
           </div>
-        )}
+          {studyExpanded && studyTagsOpen && (
+            <div className="cards-tag-study">
+              <div className="cards-tag-study-chips">
+                {noTagCount > 0 && (
+                  <button className="cards-tag-study-chip cards-tag-study-chip--none" onClick={() => startStudy(NO_TAG)}>
+                    {t('cards.noTag')}<span className="cards-tag-study-count">{noTagCount}</span>
+                  </button>
+                )}
+                {allTags.map((tg) => (
+                  <button key={tg} className="cards-tag-study-chip" onClick={() => startStudy(tg)}>
+                    #{tg}<span className="cards-tag-study-count">{tagCounts.get(tg)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="search-add-row">
           {notes.length > 0 && (
@@ -502,7 +503,6 @@ export default function ConocimientoSection({ rootOnBack }) {
               )}
             </div>
           )}
-          <button className="search-add-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
           {allTags.length > 0 && (
             <button
               className={`search-filter-btn ${filterOpen ? 'active' : ''}`}
