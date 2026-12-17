@@ -2465,6 +2465,24 @@ body {
   cursor: pointer; transition: border-color 0.15s, background 0.15s;
 }
 .nota-tag:hover { border-color: var(--wine); background: rgba(110, 36, 19, 0.05); }
+/* Title-only note: the title sits mid-card. The bottom padding matches the
+   header above it (36px button + 29px gap), so it centres on the whole card. */
+.nota-read--solo {
+  min-height: min(56dvh, 480px);
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: 16px;
+  margin-top: -29px;
+  padding: 0 8px 36px;
+  text-align: center;
+}
+.nota-solo-title {
+  margin: 0;
+  font-family: 'EB Garamond', serif;
+  font-size: 30px; font-weight: 700; line-height: 1.2;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.nota-read--solo .nota-read-tags { margin: 0; }
 .rule-read-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

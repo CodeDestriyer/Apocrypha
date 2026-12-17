@@ -361,9 +361,9 @@ export default function ConocimientoSection({ rootOnBack }) {
           if (e.key === 'Escape') setEditingName(false);
         }}
       />
-    ) : (
+    ) : readingNote.body ? (
       <span className="sub-title-deck rule-title-plain">{readingNote.title || t('conocimiento.title')}</span>
-    );
+    ) : null;
     headerRight = (
       <div className="cards-gear" ref={menuRef}>
         <button className="cards-gear-btn" onClick={() => setMenuOpen((o) => !o)} aria-label={t('cards.cardSettings')}>
@@ -429,8 +429,12 @@ export default function ConocimientoSection({ rootOnBack }) {
     );
   } else if (readingNote) {
     const rTags = noteTags(readingNote);
+    const solo = !readingNote.body && !editingName;
     content = (
-      <div className="rule-read">
+      // A title-only note reads as a statement: the title leaves the header for
+      // the middle of the card.
+      <div className={`rule-read ${solo ? 'nota-read--solo' : ''}`}>
+        {solo && <h2 className="nota-solo-title">{readingNote.title || t('conocimiento.title')}</h2>}
         {rTags.length > 0 && (
           <div className="nota-read-tags">
             {rTags.map((tg) => (
