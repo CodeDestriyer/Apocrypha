@@ -181,33 +181,35 @@ function HeroCubes({ t, onNavigate, log, tasks, onToggleTask, onMissTask }) {
   );
 }
 
-// Phone: centre the whole stack (avatar → tiles → folders) as if every folder
-// were closed, so opening one only grows the list downward.
-function useStackCentering(mobile, editingInfo) {
+// Phone: the header (avatar, name, tiles) stays on top; the folders are
+// centred in the room left under it as if every folder were closed, so opening
+// one only grows the list downward.
+function useFolderCentering(mobile, editingInfo) {
   const card = useRef(null);
-  const stack = useRef(null);
-  const [pad, setPad] = useState(0);
+  const head = useRef(null);
+  const nav = useRef(null);
+  const [gap, setGap] = useState(16);
   useLayoutEffect(() => {
     if (!mobile) return;
     const fit = () => {
-      const c = card.current, st = stack.current;
-      if (!c || !st) return;
+      const c = card.current, h = head.current, n = nav.current;
+      if (!c || !h || !n) return;
       const cs = getComputedStyle(c);
-      const room = parseFloat(cs.minHeight) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
-        - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
-      let closed = st.offsetHeight - (parseFloat(st.style.paddingTop) || 0);
-      st.querySelectorAll('.desktop-subnav').forEach((el) => {
-        const m = getComputedStyle(el);
-        closed -= el.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom);
-      });
-      setPad(Math.max(0, Math.floor((room - closed) / 2)));
+      const bottom = c.getBoundingClientRect().top + parseFloat(cs.minHeight)
+        - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+      const parents = n.querySelectorAll('.desktop-nav-parent');
+      const rowGap = parseFloat(getComputedStyle(n.firstElementChild).rowGap) || 0;
+      let closed = rowGap * (parents.length - 1);
+      parents.forEach((el) => { closed += el.offsetHeight; });
+      const free = bottom - h.getBoundingClientRect().bottom - closed;
+      setGap(Math.max(16, Math.floor(free / 2)));
     };
     fit();
     window.addEventListener('resize', fit);
     document.fonts?.ready.then(fit);
     return () => window.removeEventListener('resize', fit);
   }, [mobile, editingInfo]);
-  return { card, stack, pad };
+  return { card, head, nav, gap };
 }
 
 // Phone: avatar, name, Peso/Balance tiles and the same folder tree as the
@@ -216,7 +218,7 @@ export default function CharacterPage({ onNavigate, mobile = false }) {
   const { profile, update, googleAvatar } = useProfile();
   const { t } = useStrings();
   const [editingInfo, setEditingInfo] = useState(false);
-  const center = useStackCentering(mobile, editingInfo);
+  const center = useFolderCentering(mobile, editingInfo);
 
   const setName = (name) => update({ name });
 
@@ -236,46 +238,44 @@ export default function CharacterPage({ onNavigate, mobile = false }) {
   return (
     <div ref={center.card} className={`card character-card ${mobile ? 'character-card--mobile' : ''}`}>
       <SettingsMenu setEditingInfo={setEditingInfo} />
-      <div className="hero-stack" ref={center.stack} style={mobile ? { paddingTop: center.pad } : undefined}>
-        <div className="char-layout">
-          <div className="avatar avatar-big">
-            {googleAvatar ? (
-              <img className="avatar-img" src={googleAvatar} alt="Avatar de usuario — Varkanis" referrerPolicy="no-referrer" />
-            ) : (
-              <span className="avatar-fallback">{(profile.name || '?').trim().charAt(0).toUpperCase()}</span>
-            )}
-          </div>
-          <div className="char-info">
-            {editingInfo ? (
-              <input
-                autoFocus
-                className="name-input name-input-blink"
-                value={profile.name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={24}
-              />
-            ) : (
-              <h1 className="name">
-                <span className="name-text">{profile.name || '—'}</span>
-              </h1>
-            )}
-          </div>
-          <HeroMinis profile={profile} t={t} onNavigate={onNavigate} mobile={mobile} />
+      <div className="char-layout" ref={center.head}>
+        <div className="avatar avatar-big">
+          {googleAvatar ? (
+            <img className="avatar-img" src={googleAvatar} alt="Avatar de usuario — Varkanis" referrerPolicy="no-referrer" />
+          ) : (
+            <span className="avatar-fallback">{(profile.name || '?').trim().charAt(0).toUpperCase()}</span>
+          )}
         </div>
-        {editingInfo && (
-          <button className="settings-done nav-done" onClick={() => setEditingInfo(false)}>
-            {t('settings.done')}
-          </button>
-        )}
-
-        {mobile ? (
-          <div className="hero-nav">
-            <NavTree view="home" setView={onNavigate} />
-          </div>
-        ) : (
-          <HeroCubes t={t} onNavigate={onNavigate} log={weightLog} tasks={tasks} onToggleTask={toggleTask} onMissTask={missTask} />
-        )}
+        <div className="char-info">
+          {editingInfo ? (
+            <input
+              autoFocus
+              className="name-input name-input-blink"
+              value={profile.name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={24}
+            />
+          ) : (
+            <h1 className="name">
+              <span className="name-text">{profile.name || '—'}</span>
+            </h1>
+          )}
+        </div>
+        <HeroMinis profile={profile} t={t} onNavigate={onNavigate} mobile={mobile} />
       </div>
+      {editingInfo && (
+        <button className="settings-done nav-done" onClick={() => setEditingInfo(false)}>
+          {t('settings.done')}
+        </button>
+      )}
+
+      {mobile ? (
+        <div className="hero-nav" ref={center.nav} style={{ marginTop: center.gap }}>
+          <NavTree view="home" setView={onNavigate} />
+        </div>
+      ) : (
+        <HeroCubes t={t} onNavigate={onNavigate} log={weightLog} tasks={tasks} onToggleTask={toggleTask} onMissTask={missTask} />
+      )}
     </div>
   );
 }

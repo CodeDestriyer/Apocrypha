@@ -4371,8 +4371,8 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 }
 @keyframes cal-sheet { from { transform: translateY(40px); opacity: 0; } }
 .cal-month-cell.out .cal-dots { opacity: 0.45; }
-/* Phone Héroe: avatar, Peso/Balance tiles and the sidebar's folder tree as one
-   stack, centred by CharacterPage. One rhythm for all of it: every box is a
+/* Phone Héroe: avatar, name and Peso/Balance tiles on top; the sidebar's
+   folder tree centred under them by CharacterPage. One rhythm: every box is a
    60px row with the same edge and radius, 10px between rows, 16px between
    groups. Sits late in the file so it wins over the sidebar's rail colours. */
 .character-card--mobile {
@@ -4383,8 +4383,10 @@ button.cal-col-num:hover { background: var(--cal-hover); }
   --radius: 6px;
   min-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
-.character-card--mobile .char-layout { margin-top: 0; gap: var(--group); }
-.character-card--mobile .avatar-big { width: 80px; height: 80px; font-size: 40px; }
+.character-card--mobile { padding-top: 20px; }
+.character-card--mobile .char-layout { margin-top: 0; gap: var(--group) 20px; }
+.character-card--mobile .avatar-big { width: 112px; height: 112px; font-size: 56px; }
+.character-card--mobile .name { font-size: 36px; }
 .character-card--mobile .hero-minis { gap: var(--gap); }
 .character-card--mobile .hero-mini {
   height: var(--row);
@@ -4397,7 +4399,7 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 .character-card--mobile .hero-mini-label { font-size: 11px; }
 .character-card--mobile .hero-mini-value { font-size: 20px; }
 
-.hero-nav { margin-top: var(--group); text-align: left; }
+.hero-nav { text-align: left; }
 .hero-nav .desktop-nav { gap: var(--gap); }
 .hero-nav .desktop-nav-item {
   width: 100%;
