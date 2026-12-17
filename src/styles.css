@@ -4447,3 +4447,21 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 .hero-nav .desktop-nav-item:hover,
 .hero-nav .desktop-nav-item:active { background: var(--paper); color: var(--ink-soft); border-left-color: transparent; }
 .hero-nav .desktop-nav-parent:hover { border: var(--edge); }
+
+/* Conocimiento, phone: tag chips as one row you swipe, faded at the far end.
+   No bleed past the padding: .conocimiento clips x for its slide-in panel.
+   Desktop keeps the wrapped cloud. */
+@media (max-width: 1023px) {
+  .nota-tag-row {
+    position: relative;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  }
+  .nota-tag-row::-webkit-scrollbar { display: none; }
+  .nota-tag-row .cards-tag-study-chip { flex-shrink: 0; white-space: nowrap; }
+}

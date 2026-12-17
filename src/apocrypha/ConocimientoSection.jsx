@@ -249,6 +249,16 @@ export default function ConocimientoSection({ rootOnBack }) {
 
   const toggleTag = (tg) => setActiveTag((a) => (a === tg ? null : tg));
 
+  // Phone: the chips are one swipeable row — bring the active one into view
+  // (it can be set from a note's tag, off-screen).
+  const tagRowRef = useRef(null);
+  useEffect(() => {
+    const row = tagRowRef.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const chip = row.querySelector('.active');
+    if (chip) row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
+  }, [activeTag]);
+
   // One functional update over every note, so all of them switch together.
   // Renaming onto an existing tag merges the two (deduped per note).
   const renameTag = (from, raw) => {
@@ -483,7 +493,7 @@ export default function ConocimientoSection({ rootOnBack }) {
 
         {allTags.length > 0 && (
           <div className="cards-tag-study cards-tag-filter">
-            <div className="cards-tag-study-chips">
+            <div className="cards-tag-study-chips nota-tag-row" ref={tagRowRef}>
               {allTags.map((tg) => (
                 <button
                   key={tg}
