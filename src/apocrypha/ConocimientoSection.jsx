@@ -4,7 +4,7 @@ import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import RichEditor from './RichEditor.jsx';
-import TagInput from './tags.jsx';
+import TagInput, { normTag } from './tags.jsx';
 import { renderBody } from './richText.jsx';
 
 const newId = () =>
@@ -16,19 +16,46 @@ const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l
 
 const noteTags = (n) => (Array.isArray(n.tags) ? n.tags : []);
 
-// Sentinel study scope for the notes carrying no hashtag.
-const NO_TAG = '__notag__';
+// Closes a floating popup on an outside press, Escape or page scroll.
+// (Not on resize: a phone keyboard opening for the popup's own input resizes.)
+function usePopupDismiss(active, ref, close) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!active) return;
+    const shut = () => closeRef.current();
+    const onDoc = (e) => { if (!ref.current?.contains(e.target)) shut(); };
+    const onKey = (e) => { if (e.key === 'Escape') shut(); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', shut, true);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', shut, true);
+    };
+  }, [active, ref]);
+}
 
 // Newest first; pinned notes head it unless `ignorePins` (a tag filter is on).
 const byFeedOrder = (ignorePins) => (a, b) =>
   (ignorePins ? 0 : (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
   || String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''));
 
-// Flip-card browser: title on the front, body on the back. Swipe or ‹ › to
-// move, tap (or Space) to flip. No grading — just reading through the notes.
-function NotaStudy({ notes, t }) {
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+// Repasar: leafing through the notes in random order, one whole note per card
+// (title and body together — nothing to recall, so nothing to flip). Swipe or
+// ‹ › / arrow keys to move.
+function NotaRepaso({ notes, t }) {
   const [idx, setIdx] = useState(0);
-  const [shown, setShown] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [animDir, setAnimDir] = useState(0);
   const touch = useRef({ x: 0, y: 0, active: false, locked: null });
@@ -43,9 +70,7 @@ function NotaStudy({ notes, t }) {
   const go = (dir) => {
     if (animDir || (dir > 0 ? !canNext : !canPrev)) { setDragX(0); return; }
     setAnimDir(dir);
-    setTimeout(() => {
-      setIdx(i + dir); setShown(false); setDragX(0); setAnimDir(0);
-    }, 180);
+    setTimeout(() => { setIdx(i + dir); setDragX(0); setAnimDir(0); }, 180);
   };
 
   const goRef = useRef(go);
@@ -55,7 +80,6 @@ function NotaStudy({ notes, t }) {
       if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
       if (e.key === 'ArrowRight') goRef.current(1);
       else if (e.key === 'ArrowLeft') goRef.current(-1);
-      else if (e.key === ' ') { e.preventDefault(); setShown((s) => !s); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -106,22 +130,15 @@ function NotaStudy({ notes, t }) {
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
       >
-        <div
-          className={`study-card-inner ${shown ? 'flipped' : ''}`}
-          onClick={() => { if (Math.abs(dragX) < 6) setShown((s) => !s); }}
-        >
-          <div className="study-card-face study-card-front">
-            {nota.title || t('conocimiento.noBody')}
-          </div>
-          <div className="study-card-face study-card-back nota-study-back">
+        <div className="study-card-inner">
+          <div className={`study-card-face nota-page ${nota.body ? '' : 'nota-page--short'}`}>
+            {nota.title && <h2 className="nota-page-title">{nota.title}</h2>}
+            {nota.body && <div className="rule-read-body">{renderBody(nota.body)}</div>}
             {tags.length > 0 && (
               <div className="nota-study-tags">
                 {tags.map((tg) => <span key={tg}>#{tg}</span>)}
               </div>
             )}
-            {nota.body
-              ? <div className="rule-read-body">{renderBody(nota.body)}</div>
-              : <div className="nota-study-empty">{t('conocimiento.noBody')}</div>}
           </div>
         </div>
       </div>
@@ -157,8 +174,9 @@ function NotaCard({ nota, onOpen, onMenu, t }) {
 
 // Conocimiento (Héroe › Conocimiento) — a tagged Zettelkasten: flat, atomic
 // notes with hashtags, no folders. The feed is newest-first; tag chips filter
-// it, several active tags meaning AND. Pinned notes (right-click a card) head
-// the feed, except under a tag filter, where only the tags decide.
+// it, one tag at a time. Pinned notes (right-click a card) head the feed,
+// except under a tag filter. Repasar leafs through the current tag's notes
+// (or all of them) in random order.
 //
 // Nota: { id, title, body, tags: [string], pinned?, created_at }   on profile.notes
 //
@@ -184,17 +202,18 @@ export default function ConocimientoSection({ rootOnBack }) {
   const [body, setBody] = useState('');
   const [tags, setTags] = useState([]);
   const [query, setQuery] = useState('');
-  const [activeTags, setActiveTags] = useState([]);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [activeTag, setActiveTag] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const menuRef = useRef(null);
   const [cardMenu, setCardMenu] = useState(null); // { id, x, y } — right-click menu on a feed card
-  const [studying, setStudying] = useState(null);   // null | { tag: null | NO_TAG | string }
-  const [studyExpanded, setStudyExpanded] = useState(false);
-  const [studyTagsOpen, setStudyTagsOpen] = useState(false);
+  const [studying, setStudying] = useState(null);   // null | { tag: null | string, ids: [id] }
   const cardMenuRef = useRef(null);
+  const [tagMenu, setTagMenu] = useState(null);   // { tag, draft, x, y } — right-click rename on a tag chip
+  const tagMenuRef = useRef(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -202,22 +221,8 @@ export default function ConocimientoSection({ rootOnBack }) {
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, [menuOpen]);
-  useEffect(() => {
-    if (!cardMenu) return;
-    const close = () => setCardMenu(null);
-    const onDoc = (e) => { if (!cardMenuRef.current?.contains(e.target)) close(); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [cardMenu]);
+  usePopupDismiss(!!cardMenu, cardMenuRef, () => setCardMenu(null));
+  usePopupDismiss(!!tagMenu, tagMenuRef, () => setTagMenu(null));
 
   const togglePin = (id) => {
     const n = notes.find((x) => x.id === id);
@@ -239,18 +244,38 @@ export default function ConocimientoSection({ rootOnBack }) {
   // A tag can vanish (last note carrying it deleted or retagged) — drop it from
   // the filter so the feed never sticks on an empty result.
   useEffect(() => {
-    if (activeTags.some((tg) => !tagCounts.has(tg))) {
-      setActiveTags((a) => a.filter((tg) => tagCounts.has(tg)));
-    }
-  }, [tagCounts, activeTags]);
+    if (activeTag != null && !tagCounts.has(activeTag)) setActiveTag(null);
+  }, [tagCounts, activeTag]);
 
-  const toggleTag = (tg) =>
-    setActiveTags((a) => (a.includes(tg) ? a.filter((x) => x !== tg) : [...a, tg]));
-  // The filter only applies while its panel is open, so no hidden filter can
-  // linger behind a collapsed button.
-  const toggleFilter = () => {
-    if (filterOpen) setActiveTags([]);
-    setFilterOpen((o) => !o);
+  const toggleTag = (tg) => setActiveTag((a) => (a === tg ? null : tg));
+
+  // Phone: the chips are one swipeable row — bring the active one into view
+  // (it can be set from a note's tag, off-screen).
+  const tagRowRef = useRef(null);
+  useEffect(() => {
+    const row = tagRowRef.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const chip = row.querySelector('.active');
+    if (chip) row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
+  }, [activeTag]);
+
+  // One functional update over every note, so all of them switch together.
+  // Renaming onto an existing tag merges the two (deduped per note).
+  const renameTag = (from, raw) => {
+    const to = normTag(String(raw).trim().replace(/^#+/, '').replace(/[\s,#]+/g, '_'));
+    setTagMenu(null);
+    if (!to || to === from) return;
+    setNotes((r) => r.map((n) => {
+      const nt = noteTags(n);
+      if (!nt.includes(from)) return n;
+      return { ...n, tags: [...new Set(nt.map((x) => (x === from ? to : x)))] };
+    }));
+    setActiveTag((a) => (a === from ? to : a));
+  };
+  // Closing the search drops the query, so no hidden filter lingers.
+  const toggleSearch = () => {
+    if (searchOpen) { setQuery(''); setSearchOpen(false); }
+    else { setSearchOpen(true); searchRef.current?.focus(); }
   };
 
   const currentNote = (open && open !== 'new') ? (notes.find((r) => r.id === open) ?? null) : null;
@@ -262,7 +287,7 @@ export default function ConocimientoSection({ rootOnBack }) {
     setTitle(''); setBody('');
     // A new note starts inside the current filter: written while looking at
     // #dinero, it is about #dinero.
-    setTags(activeTags);
+    setTags(activeTag != null ? [activeTag] : []);
     setOpen('new');
   };
   const openFull = (id) => { setMenuOpen(false); setEditingName(false); setReading(id); };
@@ -272,26 +297,17 @@ export default function ConocimientoSection({ rootOnBack }) {
     setOpen(r.id);
   };
   const backToList = () => { setOpen(null); setReading(null); setMenuOpen(false); setEditingName(false); };
-  const startStudy = (tag = null) => { setStudying({ tag }); setStudyExpanded(false); setStudyTagsOpen(false); };
-
-  const noTagCount = useMemo(() => notes.filter((n) => noteTags(n).length === 0).length, [notes]);
-  // Session pool, frozen to the ids at start so edits don't reshuffle it; notes
-  // deleted mid-session drop out.
-  const studyIds = useMemo(() => {
-    if (!studying) return [];
-    const { tag } = studying;
-    return notes
-      .filter((n) => tag == null || (tag === NO_TAG ? noteTags(n).length === 0 : noteTags(n).includes(tag)))
-      .sort(byFeedOrder(tag != null))
-      .map((n) => n.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studying]);
+  const repasoPool = activeTag == null ? notes : notes.filter((n) => noteTags(n).includes(activeTag));
+  // Order is shuffled once at start and frozen, so edits don't reshuffle it;
+  // notes deleted mid-session drop out.
+  const startRepaso = () =>
+    setStudying({ tag: activeTag, ids: shuffle(repasoPool.map((n) => n.id)) });
   const studyNotes = useMemo(
-    () => studyIds.map((id) => notes.find((n) => n.id === id)).filter(Boolean),
-    [studyIds, notes],
+    () => (studying ? studying.ids.map((id) => notes.find((n) => n.id === id)).filter(Boolean) : []),
+    [studying, notes],
   );
   useEffect(() => { if (studying && studyNotes.length === 0) setStudying(null); }, [studying, studyNotes.length]);
-  const showTag = (tg) => { setQuery(''); setActiveTags([tg]); setFilterOpen(true); backToList(); };
+  const showTag = (tg) => { setQuery(''); setActiveTag(tg); backToList(); };
 
   const commitRename = () => {
     if (!readingNote) return;
@@ -319,7 +335,7 @@ export default function ConocimientoSection({ rootOnBack }) {
     pageTitle = (
       <span className="sub-title-deck rule-title-plain">
         {t('conocimiento.title')}
-        {tg != null && <span className="sub-title-tag"> · {tg === NO_TAG ? t('cards.noTag') : `#${tg}`}</span>}
+        {tg != null && <span className="sub-title-tag"> · {tg}</span>}
       </span>
     );
     onBack = () => setStudying(null);
@@ -345,9 +361,9 @@ export default function ConocimientoSection({ rootOnBack }) {
           if (e.key === 'Escape') setEditingName(false);
         }}
       />
-    ) : (
+    ) : readingNote.body ? (
       <span className="sub-title-deck rule-title-plain">{readingNote.title || t('conocimiento.title')}</span>
-    );
+    ) : null;
     headerRight = (
       <div className="cards-gear" ref={menuRef}>
         <button className="cards-gear-btn" onClick={() => setMenuOpen((o) => !o)} aria-label={t('cards.cardSettings')}>
@@ -373,11 +389,11 @@ export default function ConocimientoSection({ rootOnBack }) {
   // ── Body ─────────────────────────────────────────────────────
   let content;
   if (studying) {
-    content = studyNotes.length > 0 && <NotaStudy notes={studyNotes} t={t} />;
+    content = studyNotes.length > 0 && <NotaRepaso notes={studyNotes} t={t} />;
   } else if (isEditing) {
     const submit = open === 'new' ? saveNew : saveEdit;
     content = (
-      <div className="cards-panel">
+      <div className={`cards-panel ${open === 'new' ? 'nota-editor-in' : ''}`}>
         <label className="cards-field-label">{t('conocimiento.titleLabel')}</label>
         <input
           className="cards-field-input"
@@ -413,8 +429,12 @@ export default function ConocimientoSection({ rootOnBack }) {
     );
   } else if (readingNote) {
     const rTags = noteTags(readingNote);
+    const solo = !readingNote.body && !editingName;
     content = (
-      <div className="rule-read">
+      // A title-only note reads as a statement: the title leaves the header for
+      // the middle of the card.
+      <div className={`rule-read ${solo ? 'nota-read--solo' : ''}`}>
+        {solo && <h2 className="nota-solo-title">{readingNote.title || t('conocimiento.title')}</h2>}
         {rTags.length > 0 && (
           <div className="nota-read-tags">
             {rTags.map((tg) => (
@@ -430,103 +450,62 @@ export default function ConocimientoSection({ rootOnBack }) {
     const feed = notes
       .filter((n) => {
         const nt = noteTags(n);
-        if (!activeTags.every((tg) => nt.includes(tg))) return false;
+        if (activeTag != null && !nt.includes(activeTag)) return false;
         return !q
           || (n.title ?? '').toLowerCase().includes(q)
           || (n.body ?? '').toLowerCase().includes(q)
           || nt.some((tg) => tg.includes(q));
       })
-      .sort(byFeedOrder(activeTags.length > 0));
-    const filtering = !!q || activeTags.length > 0;
+      .sort(byFeedOrder(activeTag != null));
+    const filtering = !!q || activeTag != null;
     const menuNote = cardMenu ? notes.find((n) => n.id === cardMenu.id) : null;
 
     content = (
       <>
-        {notes.length > 0 && (
-          <div className="cards-global-study">
-            {!studyExpanded ? (
-              <button
-                className="cards-study-btn"
-                onClick={() => { if (allTags.length) setStudyExpanded(true); else startStudy(); }}
-              >
-                {t('cards.study')} · {notes.length}
+        <div className="cards-global-study">
+          <div className={`cards-study-row nota-top-row ${searchOpen ? 'sliding' : ''}`}>
+            {notes.length > 0 && (
+              <div className={`nota-slide ${searchOpen ? 'is-open' : ''}`}>
+                <button className="nota-side-btn" onClick={toggleSearch} aria-label={t('conocimiento.searchPlaceholder')}>
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-3.5-3.5"/>
+                  </svg>
+                </button>
+                <input
+                  ref={searchRef}
+                  className="nota-slide-input"
+                  placeholder={t('conocimiento.searchPlaceholder')}
+                  value={query}
+                  tabIndex={searchOpen ? 0 : -1}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') toggleSearch(); }}
+                />
+                {query && (
+                  <button className="nota-slide-aux" onClick={() => { setQuery(''); searchRef.current?.focus(); }} aria-label={t('cards.close')}>×</button>
+                )}
+              </div>
+            )}
+            {repasoPool.length > 0 && (
+              <button className="cards-study-btn nota-repasar-btn" onClick={startRepaso} tabIndex={searchOpen ? -1 : 0}>
+                {t('conocimiento.review')}
               </button>
-            ) : (
-              <div className="cards-study-split">
-                <button className="cards-study-btn" onClick={() => startStudy()}>
-                  {t('cards.studyAllLabel')} · {notes.length}
-                </button>
-                <button
-                  className={`cards-study-btn ${studyTagsOpen ? 'active' : ''}`}
-                  onClick={() => setStudyTagsOpen((o) => !o)}
-                >
-                  {t('cards.studyTag')}
-                </button>
-              </div>
             )}
-            {studyExpanded && studyTagsOpen && (
-              <div className="cards-tag-study">
-                <div className="cards-tag-study-chips">
-                  {noTagCount > 0 && (
-                    <button className="cards-tag-study-chip cards-tag-study-chip--none" onClick={() => startStudy(NO_TAG)}>
-                      {t('cards.noTag')}<span className="cards-tag-study-count">{noTagCount}</span>
-                    </button>
-                  )}
-                  {allTags.map((tg) => (
-                    <button key={tg} className="cards-tag-study-chip" onClick={() => startStudy(tg)}>
-                      #{tg}<span className="cards-tag-study-count">{tagCounts.get(tg)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <button className="nota-side-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
           </div>
-        )}
-
-        <div className="search-add-row">
-          {notes.length > 0 && (
-            <div className="cards-search open">
-              <svg className="cards-search-glyph" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"/>
-                <path d="m20 20-3.5-3.5"/>
-              </svg>
-              <input
-                className="cards-search-input"
-                placeholder={t('conocimiento.searchPlaceholder')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
-              />
-              {query && (
-                <button className="cards-search-close" onClick={() => setQuery('')} aria-label={t('cards.close')}>×</button>
-              )}
-            </div>
-          )}
-          <button className="search-add-btn" onClick={openNew} aria-label={t('conocimiento.new')}>+</button>
-          {allTags.length > 0 && (
-            <button
-              className={`search-filter-btn ${filterOpen ? 'active' : ''}`}
-              onClick={toggleFilter}
-              aria-label={t('cards.filterTags')}
-              title={t('cards.filterTags')}
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>
-              </svg>
-            </button>
-          )}
         </div>
 
-        {filterOpen && allTags.length > 0 && (
+        {allTags.length > 0 && (
           <div className="cards-tag-study cards-tag-filter">
-            <div className="cards-tag-study-chips">
+            <div className="cards-tag-study-chips nota-tag-row" ref={tagRowRef}>
               {allTags.map((tg) => (
                 <button
                   key={tg}
-                  className={`cards-tag-study-chip ${activeTags.includes(tg) ? 'active' : ''}`}
+                  className={`cards-tag-study-chip ${activeTag === tg ? 'active' : ''}`}
                   onClick={() => toggleTag(tg)}
+                  onContextMenu={(e) => { e.preventDefault(); setTagMenu({ tag: tg, draft: tg, x: e.clientX, y: e.clientY }); }}
                 >
-                  #{tg}<span className="cards-tag-study-count">{tagCounts.get(tg)}</span>
+                  {tg}<span className="cards-tag-study-count">{tagCounts.get(tg)}</span>
                 </button>
               ))}
             </div>
@@ -552,6 +531,26 @@ export default function ConocimientoSection({ rootOnBack }) {
             <button className="cards-gear-item" onClick={() => togglePin(menuNote.id)}>
               {t(menuNote.pinned ? 'conocimiento.unpin' : 'conocimiento.pin')}
             </button>
+          </div>,
+          document.body,
+        )}
+
+        {tagMenu && createPortal(
+          <div
+            ref={tagMenuRef}
+            className="cards-gear-menu nota-ctx-menu nota-tag-rename"
+            style={{ left: Math.max(8, Math.min(tagMenu.x, window.innerWidth - 228)), top: Math.min(tagMenu.y, window.innerHeight - 60) }}
+          >
+            <input
+              className="nota-tag-rename-input"
+              value={tagMenu.draft}
+              autoFocus
+              onFocus={(e) => e.target.select()}
+              maxLength={24}
+              aria-label={t('conocimiento.renameTag')}
+              onChange={(e) => setTagMenu((m) => ({ ...m, draft: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === 'Enter') renameTag(tagMenu.tag, tagMenu.draft); }}
+            />
           </div>,
           document.body,
         )}

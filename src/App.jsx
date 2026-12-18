@@ -21,6 +21,8 @@ import FinanzasSection from './apocrypha/FinanzasSection.jsx';
 import LoginScreen from './LoginScreen.jsx';
 import { isInAppBrowser } from './inAppBrowser.js';
 import { markOwnerDevice } from './analytics.js';
+import NavIcon from './navIcons.jsx';
+import NavTree from './NavTree.jsx';
 
 function BrowserGate({ onBypass }) {
   const [copied, setCopied] = useState(false);
@@ -224,7 +226,7 @@ function Shell() {
           {/* Keyed by view so switching sections remounts the pane and replays
               its slide-in; same view, no animation. */}
           <main className="desktop-content" key={view}>
-            {view === 'home' && <CharacterPage onNavigate={setView} hideNav />}
+            {view === 'home' && <CharacterPage onNavigate={setView} />}
             {view === 'cards' && <CardsSection rootOnBack={() => setView('home')} />}
             {view === 'reglas' && <RulesSection rootOnBack={() => setView('home')} />}
             {view === 'conocimiento' && <ConocimientoSection rootOnBack={() => setView('home')} />}
@@ -265,7 +267,7 @@ function Shell() {
             ? <TareasSection rootOnBack={() => setView('home')} />
             : view === 'finanzas'
             ? <FinanzasSection rootOnBack={() => setView('home')} />
-            : <CharacterPage onNavigate={setView} showNav={true} onExit={isPwa ? null : () => setShowApp(false)} />
+            : <CharacterPage onNavigate={setView} mobile />
           }
         </div>
       </div>
@@ -281,144 +283,17 @@ function Shell() {
 
 function DesktopSidebar({ view, setView }) {
   const { t } = useStrings();
-  // Accordion: only one parent group expanded at a time.
-  const [openGroup, setOpenGroup] = useState(
-    view === 'cards' || view === 'reglas' ? 'idiomas'
-      : (view === 'peso' || view === 'habitos') ? 'salud'
-      : (view === 'finanzas' || view === 'conocimiento' || view === 'pizarras' || view === 'calendario') ? 'heroe'
-      : null
-  );
-  const heroeOpen = openGroup === 'heroe';
-  const idiomasOpen = openGroup === 'idiomas';
-  const saludOpen = openGroup === 'salud';
-  const toggleGroup = (g) => setOpenGroup((cur) => (cur === g ? null : g));
-
   return (
     <aside className="desktop-sidebar">
       <button className="desktop-brand" onClick={() => setView('home')}>
         <span className="desktop-brand-text">Apocrypha</span>
       </button>
 
-      <nav className="desktop-nav">
-        {/* Héroe is both the home tab and the parent of Finanzas: clicking it
-            opens the Hero home and reveals its child (Finanzas), the same way
-            Español reveals Tarjetas. */}
-        <div className={`desktop-nav-group ${heroeOpen ? 'open' : ''}`}>
-          <button
-            className={`desktop-nav-item desktop-nav-parent ${(view === 'home' || view === 'finanzas' || view === 'conocimiento' || view === 'pizarras' || view === 'calendario') ? 'active-parent' : ''}`}
-            onClick={() => { setView('home'); toggleGroup('heroe'); }}
-            aria-expanded={heroeOpen}
-          >
-            <span className="desktop-nav-icon">⚔</span>
-            <span>{t('tab.character')}</span>
-            <span className={`desktop-nav-caret ${heroeOpen ? 'open' : ''}`} aria-hidden="true">›</span>
-          </button>
-          {heroeOpen && (
-            <div className="desktop-subnav">
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'finanzas' ? 'active' : ''}`}
-                onClick={() => setView('finanzas')}
-              >
-                <span className="desktop-nav-icon">€</span>
-                <span>{t('nav.finanzas')}</span>
-              </button>
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'conocimiento' ? 'active' : ''}`}
-                onClick={() => setView('conocimiento')}
-              >
-                <span className="desktop-nav-icon">◆</span>
-                <span>{t('nav.conocimiento')}</span>
-              </button>
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'pizarras' ? 'active' : ''}`}
-                onClick={() => setView('pizarras')}
-              >
-                <span className="desktop-nav-icon">▦</span>
-                <span>{t('nav.pizarras')}</span>
-              </button>
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'calendario' ? 'active' : ''}`}
-                onClick={() => setView('calendario')}
-              >
-                <span className="desktop-nav-icon">▤</span>
-                <span>{t('nav.calendario')}</span>
-              </button>
-            </div>
-          )}
-        </div>
-        <button
-          className={`desktop-nav-item ${view === 'tareas' ? 'active' : ''}`}
-          onClick={() => setView('tareas')}
-        >
-          <span className="desktop-nav-icon">✓</span>
-          <span>{t('nav.tareas')}</span>
-        </button>
-        {/* Idiomas is a pure expander: clicking it only reveals its two
-            children (Tarjetas / Reglas) — it navigates nowhere itself. */}
-        <div className={`desktop-nav-group ${idiomasOpen ? 'open' : ''}`}>
-          <button
-            className={`desktop-nav-item desktop-nav-parent ${(view === 'cards' || view === 'reglas') ? 'active-parent' : ''}`}
-            onClick={() => toggleGroup('idiomas')}
-            aria-expanded={idiomasOpen}
-          >
-            <span className="desktop-nav-icon">✦</span>
-            <span>{t('nav.idiomas')}</span>
-            <span className={`desktop-nav-caret ${idiomasOpen ? 'open' : ''}`} aria-hidden="true">›</span>
-          </button>
-          {idiomasOpen && (
-            <div className="desktop-subnav">
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'cards' ? 'active' : ''}`}
-                onClick={() => setView('cards')}
-              >
-                <span className="desktop-nav-icon">⌘</span>
-                <span>{t('nav.cards')}</span>
-              </button>
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'reglas' ? 'active' : ''}`}
-                onClick={() => setView('reglas')}
-              >
-                <span className="desktop-nav-icon">§</span>
-                <span>{t('reglas.title')}</span>
-              </button>
-            </div>
-          )}
-        </div>
-        {/* Salud is an expander too, with Peso (weight) as its child. */}
-        <div className={`desktop-nav-group ${saludOpen ? 'open' : ''}`}>
-          <button
-            className={`desktop-nav-item desktop-nav-parent ${(view === 'peso' || view === 'habitos') ? 'active-parent' : ''}`}
-            onClick={() => toggleGroup('salud')}
-            aria-expanded={saludOpen}
-          >
-            <span className="desktop-nav-icon">✚</span>
-            <span>{t('nav.salud')}</span>
-            <span className={`desktop-nav-caret ${saludOpen ? 'open' : ''}`} aria-hidden="true">›</span>
-          </button>
-          {saludOpen && (
-            <div className="desktop-subnav">
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'peso' ? 'active' : ''}`}
-                onClick={() => setView('peso')}
-              >
-                <span className="desktop-nav-icon">⚖</span>
-                <span>{t('weight.title')}</span>
-              </button>
-              <button
-                className={`desktop-nav-item desktop-subnav-item ${view === 'habitos' ? 'active' : ''}`}
-                onClick={() => setView('habitos')}
-              >
-                <span className="desktop-nav-icon">⊘</span>
-                <span>{t('habits.title')}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </nav>
+      <NavTree view={view} setView={setView} />
 
       <div className="desktop-sidebar-footer">
         <button className="desktop-nav-item desktop-logout" onClick={() => signOut()}>
-          <span className="desktop-nav-icon">⎋</span>
+          <span className="desktop-nav-icon"><NavIcon name="logout" /></span>
           <span>{t('settings.logout')}</span>
         </button>
       </div>

@@ -671,6 +671,9 @@ body {
   letter-spacing: 0.08em;
   margin: 0;
   text-align: center;
+  /* A grid item won't shrink below its content without this, so a long title
+     pushed the header (and its right-hand button) off-screen. */
+  min-width: 0;
 }
 .back-btn {
   width: 36px;
@@ -733,6 +736,59 @@ body {
 
 /* ============ Desktop layout (≥ 1024px) ============ */
 
+/* Folder tree: desktop sidebar + phone Héroe page (NavTree.jsx). */
+.desktop-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.desktop-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  color: var(--text);
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  text-align: left;
+}
+.desktop-nav-item:hover {
+  background: rgba(127, 184, 199, 0.1);
+  color: var(--gold-bright);
+  border-left-color: var(--gold-dim);
+}
+.desktop-nav-item.active {
+  background: rgba(127, 184, 199, 0.18);
+  border-color: rgba(127, 184, 199, 0.32);
+  border-left-color: var(--gold);
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+.desktop-nav-item.active .desktop-nav-icon {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(240, 246, 250, 0.4);
+}
+.desktop-nav-icon {
+  width: 24px;
+  text-align: center;
+  color: var(--gold);
+  font-size: 18px;
+  flex-shrink: 0;
+  transition: color 0.15s, text-shadow 0.15s;
+}
+
+
 @media (min-width: 1024px) {
   html, body, #root { overflow: hidden; }
 
@@ -780,57 +836,6 @@ body {
   .desktop-brand:hover .desktop-brand-text {
     text-shadow: 0 0 26px rgba(127, 184, 199, 0.7), 0 2px 0 rgba(0,0,0,0.6);
     transform: scale(1.02);
-  }
-
-  .desktop-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .desktop-nav-item {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
-    background: transparent;
-    border: 1px solid transparent;
-    border-left: 3px solid transparent;
-    border-radius: 8px;
-    color: var(--text);
-    font-family: 'Cinzel', serif;
-    font-weight: 600;
-    font-size: 16px;
-    letter-spacing: 0.08em;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
-    text-align: left;
-  }
-  .desktop-nav-item:hover {
-    background: rgba(127, 184, 199, 0.1);
-    color: var(--gold-bright);
-    border-left-color: var(--gold-dim);
-  }
-  .desktop-nav-item.active {
-    background: rgba(127, 184, 199, 0.18);
-    border-color: rgba(127, 184, 199, 0.32);
-    border-left-color: var(--gold);
-    color: var(--gold-bright);
-    font-weight: 700;
-  }
-  .desktop-nav-item.active .desktop-nav-icon {
-    color: var(--gold-bright);
-    text-shadow: 0 0 10px rgba(240, 246, 250, 0.4);
-  }
-  .desktop-nav-icon {
-    width: 24px;
-    text-align: center;
-    color: var(--gold);
-    font-size: 18px;
-    flex-shrink: 0;
-    transition: color 0.15s, text-shadow 0.15s;
   }
 
   .desktop-sidebar-footer {
@@ -1380,6 +1385,10 @@ body {
   font-family: 'EB Garamond', serif;
   text-transform: none;
   letter-spacing: 0;
+  /* Note/rule names are sentences: wrap them rather than cut them off. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .sub-title-input {
   width: 100%;
@@ -2013,6 +2022,7 @@ body {
 .cards-syn-suggest-item:hover { color: var(--wine); border-color: var(--wine); background: rgba(110, 36, 19, 0.05); }
 .cards-tag-study-chip { background: var(--paper); border: 1.5px solid var(--gold-dim); color: var(--wine); }
 .cards-tag-study-chip:hover { background: #ffffff; border-color: var(--wine); }
+.cards-tag-study-chip.active:hover { background: var(--wine-deep); border-color: var(--wine-deep); }
 .cards-tag-study-chip--none { border-color: var(--wine); color: var(--wine); background: rgba(74, 21, 11, 0.06); }
 .cards-tag-study-chip--none:hover { border-color: var(--wine-deep); background: rgba(74, 21, 11, 0.12); }
 .cards-tag-study-count { color: var(--text-dim); background: rgba(0, 0, 0, 0.06); }
@@ -2378,8 +2388,71 @@ body {
 
 .rule-read { padding: 2px 2px 10px; text-align: left; }
 .conocimiento .rule-card-open { display: flex; align-items: center; gap: 7px; }
+/* Conocimiento top row: [lupa] [Repasar] [+]. The lupa slides the search
+   field out rightwards over Repasar (flex-grow swaps the space); the + slides
+   the new-note panel in from the right. */
+.nota-side-btn {
+  flex: 0 0 auto; width: 64px; min-height: 52px;
+  display: grid; place-items: center;
+  border: 1px solid var(--wine); border-radius: 4px;
+  background: var(--wine); color: var(--cream);
+  font-size: 36px; line-height: 1; font-weight: 300; cursor: pointer;
+  transition: background 0.15s;
+}
+.nota-side-btn:hover { background: var(--wine-deep); }
+.nota-top-row > .nota-slide {
+  flex: 0 0 64px; min-width: 64px;
+  display: flex; align-items: stretch;
+  border: 2.5px solid transparent; border-radius: 4px;
+  transition: flex-grow 0.28s ease, border-color 0.2s, background 0.2s;
+}
+.nota-top-row > .nota-slide.is-open {
+  flex-grow: 1;
+  border-color: var(--wine); background: #ffffff;
+}
+.nota-slide .nota-side-btn { margin: -2.5px; border-radius: 4px; }
+.nota-slide.is-open .nota-side-btn { margin: -2.5px 0 -2.5px -2.5px; border-radius: 4px 0 0 4px; }
+.nota-slide-input {
+  flex: 1 1 auto; width: 0; min-width: 0;
+  border: none; outline: none; background: transparent;
+  padding: 0; font-size: 17px; color: var(--ink);
+}
+.nota-slide.is-open .nota-slide-input { padding: 0 12px; }
+.nota-slide-aux {
+  flex: none; width: 40px; border: none; background: transparent;
+  display: grid; place-items: center;
+  color: var(--wine); font-size: 24px; cursor: pointer;
+}
+@keyframes nota-editor-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.nota-editor-in { animation: nota-editor-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.conocimiento { overflow-x: clip; }
+.nota-top-row > .nota-repasar-btn {
+  flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap;
+  transition: flex-grow 0.28s ease, opacity 0.2s, padding 0.28s, border-width 0.28s, margin 0.28s;
+}
+.nota-top-row.sliding > .nota-repasar-btn {
+  flex-grow: 0; padding-left: 0; padding-right: 0; border-width: 0;
+  margin-left: -8px; opacity: 0; pointer-events: none;
+}
+.cards-study-btn.nota-repasar-btn {
+  background: rgba(110, 36, 19, 0.06); color: var(--wine);
+  border: 2.5px solid var(--wine);
+  font-size: 24px; padding: 11px 14px;
+}
+.cards-study-btn.nota-repasar-btn:hover { background: rgba(110, 36, 19, 0.11); }
+@media (max-width: 400px) {
+  .nota-side-btn { width: 52px; }
+  .nota-top-row > .nota-slide { flex-basis: 52px; min-width: 52px; }
+  .cards-study-btn.nota-repasar-btn { font-size: 19px; letter-spacing: 0.08em; padding-left: 4px; padding-right: 4px; }
+}
 .nota-pin { flex: none; color: var(--gold-dim); transform: rotate(35deg); }
 .nota-ctx-menu { position: fixed; right: auto; min-width: 160px; z-index: 1000; }
+.nota-tag-rename { width: 220px; padding: 6px; }
+.nota-tag-rename-input {
+  width: 100%; box-sizing: border-box;
+  padding: 8px 10px; border: 1.5px solid var(--wine); border-radius: 4px;
+  font-size: 15px; color: var(--ink); background: #ffffff; outline: none;
+}
 .nota-read-tags {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
   margin: -20px 0 18px;
@@ -2392,6 +2465,24 @@ body {
   cursor: pointer; transition: border-color 0.15s, background 0.15s;
 }
 .nota-tag:hover { border-color: var(--wine); background: rgba(110, 36, 19, 0.05); }
+/* Title-only note: the title sits mid-card. The bottom padding matches the
+   header above it (36px button + 29px gap), so it centres on the whole card. */
+.nota-read--solo {
+  min-height: min(56dvh, 480px);
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: 16px;
+  margin-top: -29px;
+  padding: 0 8px 36px;
+  text-align: center;
+}
+.nota-solo-title {
+  margin: 0;
+  font-family: 'EB Garamond', serif;
+  font-size: 30px; font-weight: 700; line-height: 1.2;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.nota-read--solo .nota-read-tags { margin: 0; }
 .rule-read-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2490,17 +2581,18 @@ body {
   flex: none;
   width: 42px; height: 42px;
   display: grid; place-items: center;
-  border: 1.5px solid var(--crimson); border-radius: 8px;
-  background: var(--paper); color: var(--crimson);
+  border: 1px solid rgba(74, 21, 11, 0.35); border-radius: 8px;
+  background: linear-gradient(180deg, rgba(74, 21, 11, 0.72) 0%, rgba(59, 15, 7, 0.8) 100%);
+  color: var(--cream);
   font-size: 24px; line-height: 1; cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  transition: border-color 0.15s, background 0.15s, transform 0.06s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: filter 0.15s, transform 0.06s;
 }
-.tareas-day-arrow:hover { border-color: var(--crimson); background: #ffffff; }
+.tareas-day-arrow:hover { filter: brightness(1.15); }
 .tareas-day-arrow:active { transform: scale(0.94); }
 .tareas-day-label {
   min-width: 96px; text-align: center;
-  font-family: 'Cinzel', serif; font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase;
+  font-family: 'Cinzel', serif; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--ink);
 }
 /* Día libre — Saturday rest screen shown in place of the to-do list */
@@ -2687,17 +2779,41 @@ body {
   transition: transform 0.18s ease;
 }
 .desktop-nav-caret.open { transform: rotate(90deg); }
-.desktop-nav-item.active-parent { color: #ffffff; }
+/* Folders in dusty rose, pages in white Garamond — two levels told apart by hue. */
+.desktop-sidebar { --folder: #EDB3B3; }
+.desktop-nav-parent,
+.desktop-nav-parent .desktop-nav-icon,
+.desktop-nav-parent:hover { color: var(--folder); }
+.desktop-nav-parent:hover { border-left-color: var(--folder); }
+/* Outline via shadows: text-stroke draws miter spikes on Cinzel's A and N. */
+.desktop-nav-parent .desktop-nav-label {
+  text-shadow:
+    -0.6px -0.6px 0 #000, 0 -0.6px 0 #000, 0.6px -0.6px 0 #000,
+    -0.6px 0 0 #000, 0.6px 0 0 #000,
+    -0.6px 0.6px 0 #000, 0 0.6px 0 #000, 0.6px 0.6px 0 #000;
+}
 .desktop-subnav {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin: 3px 0 3px 15px;
   padding-left: 11px;
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 1px solid rgba(237, 179, 179, 0.4);
 }
-.desktop-subnav-item { font-size: 14px; padding: 9px 12px; }
-.desktop-subnav-item .desktop-nav-icon { font-size: 15px; }
+.desktop-subnav-item {
+  font-family: 'EB Garamond', serif;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  padding: 6px 12px;
+}
+.desktop-subnav-item.active {
+  background: rgba(237, 179, 179, 0.14);
+  border-color: transparent;
+  border-left-color: var(--folder);
+  font-weight: 500;
+}
+.desktop-nav-icon { display: flex; align-items: center; justify-content: center; }
 
 /* Sparkline (Hero cube + header badge) */
 .wspark { width: 100%; height: 100%; display: block; }
@@ -3397,11 +3513,11 @@ body {
 
 .peso-history--page { margin-top: 4px; }
 
-/* Conocimiento study: fixed-height card; the back is a paper page with the
-   note's rich body, scrolling inside the card when it's long. */
-.nota-study .study-card-inner { height: min(62vh, 560px); min-height: 0; }
-.nota-study .study-card-face { min-height: 0; }
-.nota-study-back.study-card-back {
+/* Conocimiento Repasar: one fixed-height paper page per note, scrolling
+   inside the card when it's long. */
+.nota-study .study-card-inner { height: min(62vh, 560px); min-height: 0; cursor: default; }
+.nota-study .study-card-face.nota-page {
+  min-height: 0;
   display: block;
   text-align: left;
   overflow-y: auto;
@@ -3416,14 +3532,24 @@ body {
   text-shadow: none;
   user-select: text;
 }
-.nota-study-back::before,
-.nota-study-back::after { display: none; }
+/* A title-only note is a single thought: centre it on the card. */
+.nota-study .study-card-face.nota-page--short {
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+}
+.nota-page--short .nota-study-tags { justify-content: center; }
+.nota-page::before,
+.nota-page::after { display: none; }
+.nota-page-title {
+  margin: 0 0 14px;
+  font-family: 'Cinzel', serif; font-size: 22px; font-weight: 700; line-height: 1.3;
+  color: var(--ink);
+}
+.nota-page .nota-study-tags { margin: 16px 0 0; }
 .nota-study-tags {
   display: flex; flex-wrap: wrap; gap: 6px;
   margin-bottom: 14px;
   font-size: 12px; color: var(--wine);
 }
-.nota-study-empty { color: var(--text-dim); text-align: center; padding-top: 30%; }
 .nota-study .cards-nav-btn {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -3433,7 +3559,7 @@ body {
 .nota-study .cards-nav-counter { color: var(--text-dim); }
 @media (max-width: 640px) {
   .nota-study .study-card-inner { height: min(64vh, 520px); min-height: 0; }
-  .nota-study-back.study-card-back { padding: 22px 18px; font-size: 15px; }
+  .nota-study .study-card-face.nota-page { padding: 22px 18px; }
 }
 
 /* ============ Pizarras (board list) ============ */
@@ -4270,3 +4396,97 @@ button.cal-col-num:hover { background: var(--cal-hover); }
 }
 @keyframes cal-sheet { from { transform: translateY(40px); opacity: 0; } }
 .cal-month-cell.out .cal-dots { opacity: 0.45; }
+/* Phone Héroe: avatar, name and Peso/Balance tiles on top; the sidebar's
+   folder tree centred under them by CharacterPage. One rhythm: every box is a
+   60px row with the same edge and radius, 10px between rows, 16px between
+   groups. Sits late in the file so it wins over the sidebar's rail colours. */
+.character-card--mobile {
+  --row: 60px;
+  --gap: 10px;
+  --group: 16px;
+  --edge: 1.5px solid var(--line);
+  --radius: 6px;
+  min-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.character-card--mobile { padding-top: 20px; }
+.character-card--mobile .char-layout { margin-top: 0; gap: var(--group) 20px; }
+.character-card--mobile .avatar-big { width: 112px; height: 112px; font-size: 56px; }
+.character-card--mobile .name { font-size: 36px; }
+.character-card--mobile .hero-minis { gap: var(--gap); }
+.character-card--mobile .hero-mini {
+  height: var(--row);
+  padding: 0 12px;
+  gap: 2px;
+  border: var(--edge);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.character-card--mobile .hero-mini-label { font-size: 11px; }
+.character-card--mobile .hero-mini-value { font-size: 20px; }
+
+.hero-nav { text-align: left; }
+.hero-nav .desktop-nav { gap: var(--gap); }
+.hero-nav .desktop-nav-item {
+  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+  color: var(--ink-soft);
+}
+.hero-nav .desktop-nav-parent {
+  position: relative;
+  height: var(--row);
+  padding: 0 16px 0 18px;
+  gap: 14px;
+  background: var(--paper);
+  border: var(--edge);
+  border-radius: var(--radius);
+  font-size: 18px;
+  overflow: hidden;
+}
+.hero-nav .desktop-nav-parent::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: transparent;
+}
+.hero-nav .desktop-nav-group.open .desktop-nav-parent::before { background: var(--wine); }
+.hero-nav .desktop-nav-parent .desktop-nav-label { text-shadow: none; color: var(--ink-soft); }
+.hero-nav .desktop-nav-icon { color: var(--wine); width: 24px; }
+.hero-nav .desktop-nav-icon svg { width: 24px; height: 24px; }
+.hero-nav .desktop-subnav-item .desktop-nav-icon svg { width: 22px; height: 22px; }
+.hero-nav .desktop-nav-caret { font-size: 20px; color: var(--wine); }
+/* The guide line drops from the centre of the folder's icon. */
+.hero-nav .desktop-subnav {
+  margin: 4px 0 0 31px;
+  padding-left: 10px;
+  gap: 0;
+  border-left: 1px solid var(--gold-dim);
+}
+.hero-nav .desktop-subnav-item {
+  height: 52px;
+  padding: 0 10px;
+  gap: 14px;
+  border: none;
+  font-size: 20px;
+}
+.hero-nav .desktop-nav-item:hover,
+.hero-nav .desktop-nav-item:active { background: var(--paper); color: var(--ink-soft); border-left-color: transparent; }
+.hero-nav .desktop-nav-parent:hover { border: var(--edge); }
+
+/* Conocimiento, phone: tag chips as one row you swipe, faded at the far end.
+   No bleed past the padding: .conocimiento clips x for its slide-in panel.
+   Desktop keeps the wrapped cloud. */
+@media (max-width: 1023px) {
+  .nota-tag-row {
+    position: relative;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  }
+  .nota-tag-row::-webkit-scrollbar { display: none; }
+  .nota-tag-row .cards-tag-study-chip { flex-shrink: 0; white-space: nowrap; }
+}
