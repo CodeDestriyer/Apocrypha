@@ -39,8 +39,42 @@ export const pushSupported = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator &&
   'PushManager' in window && 'Notification' in window;
 
-async function registration() {
-  return (await navigator.serviceWorker.getRegistration()) || navigator.serviceWorker.ready;
+// Push gets its own registration of the same sw.js under the PWA's scope:
+// Android credits a notification to the installed app only when the SW scope
+// lies inside the manifest scope; from the site-wide "/" worker it shows up as
+// Chrome's, with Chrome's icon.
+const PUSH_SCOPE = '/apocrypha/';
+const isPushReg = (r) => r && new URL(r.scope).pathname === PUSH_SCOPE;
+
+async function existingPushReg() {
+  const r = await navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+  return isPushReg(r) ? r : null;
+}
+
+async function pushRegistration() {
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: PUSH_SCOPE, updateViaCache: 'none' });
+  const w = reg.installing || reg.waiting;
+  if (!reg.active && w) {
+    await new Promise((ok, fail) => {
+      const on = () => {
+        if (w.state === 'activated') ok();
+        else if (w.state === 'redundant') fail(new Error('sw_redundant'));
+      };
+      w.addEventListener('statechange', on);
+      on();
+    });
+  }
+  return reg;
+}
+
+// Subscriptions made before the scoped worker live on the "/" one.
+async function dropRootSubscription() {
+  const root = await navigator.serviceWorker.getRegistration('/');
+  if (!root || isPushReg(root)) return;
+  const sub = await root.pushManager.getSubscription();
+  if (!sub) return;
+  await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+  await sub.unsubscribe();
 }
 
 export const pushInitial = () =>
@@ -50,7 +84,7 @@ export const pushInitial = () =>
 export async function pushState() {
   if (!pushSupported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
-  const reg = await registration();
+  const reg = await existingPushReg();
   const sub = reg && await reg.pushManager.getSubscription();
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
@@ -74,6 +108,7 @@ async function subscribeAndSave(reg) {
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid',
   });
   if (error) throw error;
+  await dropRootSubscription().catch(() => {});
 }
 
 // On every app start: a subscription can die without the page knowing (SW
@@ -81,7 +116,7 @@ async function subscribeAndSave(reg) {
 // With permission already granted, re-subscribing needs no prompt.
 export async function resyncPush() {
   if (!pushSupported() || Notification.permission !== 'granted') return;
-  try { await subscribeAndSave(await navigator.serviceWorker.ready); } catch { /* next start */ }
+  try { await subscribeAndSave(await pushRegistration()); } catch { /* next start */ }
 }
 
 // Ask for permission first and synchronously from the click: iOS refuses the
@@ -89,12 +124,13 @@ export async function resyncPush() {
 export async function enablePush() {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
-  await subscribeAndSave(await registration());
+  await subscribeAndSave(await pushRegistration());
   return 'on';
 }
 
 export async function disablePush() {
-  const reg = await registration();
+  await dropRootSubscription().catch(() => {});
+  const reg = await existingPushReg();
   const sub = reg && await reg.pushManager.getSubscription();
   if (sub) {
     await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);

@@ -83,15 +83,40 @@ self.addEventListener('fetch', (e) => {
 });
 
 // Calendario reminders (api/push.js).
+const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+// Calendar-page tile: month on a band in the event's colour, day below.
+async function dayIcon(iso, color) {
+  const [, m, d] = iso.split('-').map(Number);
+  const S = 192, R = 36, BAND = 58;
+  const c = new OffscreenCanvas(S, S), g = c.getContext('2d');
+  g.beginPath(); g.roundRect(0, 0, S, S, R); g.clip();
+  g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, S, S);
+  g.fillStyle = color; g.fillRect(0, 0, S, BAND);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#FFFFFF'; g.font = '700 30px sans-serif';
+  g.fillText(MONTHS[m - 1], S / 2, BAND / 2 + 2);
+  g.fillStyle = '#1F1A17'; g.font = '700 92px sans-serif';
+  g.fillText(String(d), S / 2, BAND + (S - BAND) / 2 + 4);
+  const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return 'data:image/png;base64,' + btoa(bin);
+}
+
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data?.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Apocrypha', {
-    body: d.body || '',
-    tag: d.tag,
-    icon: '/varkanis-logo-192.png',
-    badge: '/varkanis-logo-192.png',
-  }));
+  e.waitUntil((async () => {
+    let icon = '/varkanis-logo-192.png';
+    if (d.date && d.color) { try { icon = await dayIcon(d.date, d.color); } catch { /* logo */ } }
+    await self.registration.showNotification(d.title || 'Apocrypha', {
+      body: d.body || '',
+      tag: d.tag,
+      icon,
+      badge: '/cal-badge.png', // status bar: Android uses the alpha only
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', (e) => {

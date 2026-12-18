@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStrings } from '../strings.jsx';
-import { occursOn } from './calendarRecur.js';
+import { occursOn, COLORS, colorOf } from './calendarRecur.js';
 import {
   listEvents, saveEvent, deleteEvent,
   pushInitial, pushState, enablePush, disablePush,
@@ -42,16 +42,6 @@ const F_DAY_MONTH = fmt({ day: 'numeric', month: 'long' });
 const weekdayShort = (d) => F_WEEKDAY.format(d).replace('.', '');
 const monthShort = (d) => F_MONTH_SHORT.format(d).replace('.', '');
 
-// Event colours; rows store the key (calendar_events.color has a check on it).
-const COLORS = [
-  ['wine', '#6E2413'],
-  ['olive', '#56703C'],
-  ['ink', '#2E4A6E'],
-  ['ochre', '#B4801F'],
-  ['plum', '#6B3F6E'],
-];
-const COLOR = Object.fromEntries(COLORS);
-const colorOf = (ev) => COLOR[ev.color] || COLOR.wine;
 
 // Monday-first single-letter heads; X for miércoles, as Spanish calendars do.
 const WEEK_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];

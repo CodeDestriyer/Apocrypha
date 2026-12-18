@@ -182,6 +182,12 @@ bell (or on saving an event with "Avisar") into `public.push_subscriptions`
 (endpoint, keys, tz). With permission already granted, every app start
 re-subscribes silently (`resyncPush`, from App.jsx): subscriptions die without
 the page knowing — notably when main.jsx's splash recovery unregisters the SW.
+Push runs on its own registration of `sw.js` scoped to `/apocrypha/` (the
+manifest scope): Android credits a notification to the installed app only from
+a worker inside that scope — from the site-wide `/` worker it shows as Chrome's.
+Older subscriptions on `/` are moved over on the next resync. The notification
+icon is a date tile drawn in the SW from the payload's `date` + `color`; the
+status-bar badge is `public/cal-badge.png` (white on transparent).
 `api/push.js` serves the VAPID public key (`?key`) and is
 hit daily by a Vercel cron (07:23 UTC; Hobby fires late — seen up to ~1h —
 so ≈08:00–09:30 Madrid). It pushes each due event once per day (`notified_on`) and drops 404/410

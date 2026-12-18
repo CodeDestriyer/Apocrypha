@@ -70,7 +70,11 @@ if ('serviceWorker' in navigator) {
         setTimeout(() => window.location.reload(), 500);
       });
 
-      const check = () => reg.update().catch(() => {});
+      // Every registration: /apocrypha/ pages are controlled by the push one
+      // (calendarStore.js), not by this "/" worker.
+      const check = () => navigator.serviceWorker.getRegistrations()
+        .then((rs) => rs.forEach((r) => r.update().catch(() => {})))
+        .catch(() => {});
       check();
       // Poll for updates every 30 minutes while open.
       setInterval(check, 30 * 60 * 1000);

@@ -8,7 +8,7 @@
 import webpush from 'web-push';
 import { admin } from './_lib/supabase.js';
 import { secret } from './_lib/secrets.js';
-import { occursOn } from '../src/apocrypha/calendarRecur.js';
+import { occursOn, colorOf } from '../src/apocrypha/calendarRecur.js';
 
 const SUBJECT = 'https://www.varkanis.com';
 
@@ -32,7 +32,7 @@ async function sendAll() {
 
   const userIds = [...new Set(subs.map((s) => s.user_id))];
   const { data: events, error: e2 } = await db.from('calendar_events')
-    .select('id, user_id, title, day, start_time, repeat, notified_on')
+    .select('id, user_id, title, day, start_time, repeat, color, notified_on')
     .eq('remind', true).in('user_id', userIds);
   if (e2) throw e2;
 
@@ -47,6 +47,8 @@ async function sendAll() {
         title: ev.title || '(Sin título)',
         body: ev.start_time ? `Hoy, ${ev.start_time.slice(0, 5)}` : 'Hoy',
         tag: `cal-${ev.id}-${today}`,
+        date: today,
+        color: colorOf(ev),
       });
       let delivered = false;
       for (const s of mine) {
@@ -54,7 +56,7 @@ async function sendAll() {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             payload,
-            { TTL: 12 * 3600 },
+            { TTL: 12 * 3600, urgency: 'high' },
           );
           sent++;
           delivered = true;
