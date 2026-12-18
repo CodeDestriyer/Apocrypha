@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
+import useDragReorder, { applyOrder } from './useDragReorder.js';
 import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitTypes.jsx';
 import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape } from './taskTypes.jsx';
 import { habitPatch, habitTaskType } from './habitTasks.js';
@@ -118,6 +119,9 @@ export default function HabitosSection({ rootOnBack }) {
     }));
     expandGroup(habitTypeOf(p) ?? 'otros');
   };
+  const pendDrag = useDragReorder(
+    (ids) => update((curr) => ({ habits_pending: applyOrder(arr(curr.habits_pending), ids) })),
+  );
   const openPending = () => { closeAdd(); setShowPending(true); };
   const closePending = () => { closeAdd(); setShowPending(false); };
   const closeAdd = () => {
@@ -401,8 +405,12 @@ export default function HabitosSection({ rootOnBack }) {
           )}
           {adding && renderAddForm()}
           <ul className="habitos-list">
-            {pending.map((p) => (
-              <li key={p.id} className="habito-pend">
+            {pendDrag.ordered(pending, 'pend').map((p) => (
+              <li
+                key={p.id}
+                ref={pendDrag.setRowRef(p.id)}
+                className={`habito-pend ${pendDrag.drag?.id === p.id ? 'dragging' : ''}`}
+              >
                 <div className="habito-pend-main">
                   <div className="habito-nameline">
                     <span className="habito-nameicon">
@@ -415,6 +423,15 @@ export default function HabitosSection({ rootOnBack }) {
                 <div className="habito-pend-actions">
                   <button className="habito-pend-start" onClick={() => startPending(p)}>{t('habits.start')}</button>
                   <button className="habito-precedent-del" onClick={() => removePending(p.id)} aria-label={t('habits.delete')}>×</button>
+                  <button
+                    className="tareas-drag"
+                    aria-label={t('tareas.reorder')}
+                    {...pendDrag.handleProps('pend', pending.map((x) => x.id), p.id)}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                      <path d="M4 8h16M4 12h16M4 16h16" />
+                    </svg>
+                  </button>
                 </div>
               </li>
             ))}
