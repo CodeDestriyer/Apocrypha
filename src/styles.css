@@ -3136,11 +3136,9 @@ body {
   padding: 7px 12px; cursor: pointer;
 }
 .habito-pend-start:hover { background: var(--wine); color: #fff; }
-.habito-pend.dragging {
-  position: relative; z-index: 5;
-  border-color: var(--wine);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
-}
+.habito-pend.dragging { opacity: 0.4; pointer-events: none; }
+.habitos-list.dragging { user-select: none; -webkit-user-select: none; }
+.habito-pend-grip { align-self: stretch; width: 32px; margin: -14px -14px -14px 0; border-radius: 0 8px 8px 0; }
 .habitos-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 
 /* Mobile: centered stack, with the reset/delete controls in the top-right. */

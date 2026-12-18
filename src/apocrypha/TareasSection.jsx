@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
-import useDragReorder, { applyOrder } from './useDragReorder.js';
 import {
   TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, typeOf, TaskShape,
   todayISO, shiftISO, taskDay, isRestDay,
@@ -52,13 +51,93 @@ export default function TareasSection({ rootOnBack }) {
 
   const goDay = (delta) => { setDay((d) => shiftISO(d, delta)); setMenuId(null); setEditId(null); };
 
-  // Rows render in profile.tasks order (within each type group); a drag stays
-  // inside one list (a type group, or the flat past-day list) and never
-  // changes a task's type.
-  const { drag, setRowRef, handleProps, ordered: orderedItems } = useDragReorder(
-    (ids) => setTasks((l) => applyOrder(l, ids)),
-    () => { setMenuId(null); setEditId(null); },
-  );
+  // ---- Drag-to-reorder ----------------------------------------------------
+  // Rows render in profile.tasks order (within each type group). Dragging a row
+  // rewrites that array so the new order persists. Pointer-based so it works
+  // with touch (mobile PWA); a drag stays inside one list (a type group, or the
+  // flat past-day list) and never changes a task's type.
+  const rowRefs = useRef(new Map());
+  const setRowRef = (id) => (el) => { if (el) rowRefs.current.set(id, el); else rowRefs.current.delete(id); };
+  const [drag, setDrag] = useState(null); // { listKey, order:[ids], id } while dragging
+  const dragPid = useRef(null);
+
+  // Rewrite tasks so the given list's ids take `orderIds` order, leaving every
+  // other task (other days/types) exactly where it is.
+  const commitOrder = (orderIds) => setTasks((l) => {
+    const set = new Set(orderIds);
+    const byId = new Map(l.map((x) => [x.id, x]));
+    const queue = orderIds.map((id) => byId.get(id)).filter(Boolean);
+    let qi = 0;
+    return l.map((x) => (set.has(x.id) ? queue[qi++] : x));
+  });
+
+  const onDragStart = (e, listKey, ids, id) => {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    dragPid.current = e.pointerId;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setMenuId(null); setEditId(null);
+    setDrag({ listKey, order: [...ids], id });
+  };
+  const onDragMove = (e) => {
+    if (!drag || e.pointerId !== dragPid.current) return;
+    e.preventDefault();
+    const y = e.clientY;
+    const rects = drag.order
+      .map((id) => { const el = rowRefs.current.get(id); return el ? { id, r: el.getBoundingClientRect() } : null; })
+      .filter(Boolean);
+    let target = rects.length - 1;
+    for (let i = 0; i < rects.length; i++) {
+      if (y < rects[i].r.top + rects[i].r.height / 2) { target = i; break; }
+    }
+    const cur = [...drag.order];
+    const from = cur.indexOf(drag.id);
+    if (from === -1) return;
+    cur.splice(from, 1);
+    cur.splice(target, 0, drag.id);
+    if (cur.some((id, i) => id !== drag.order[i])) setDrag({ ...drag, order: cur });
+  };
+  const onDragEnd = (e) => {
+    if (!drag) return;
+    if (e && e.pointerId != null && e.pointerId !== dragPid.current) return;
+    commitOrder(drag.order);
+    setDrag(null);
+    dragPid.current = null;
+  };
+  // While dragging, an active list shows its rows in the live drag order.
+  const orderedItems = (items, listKey) => {
+    if (!drag || drag.listKey !== listKey) return items;
+    const byId = new Map(items.map((x) => [x.id, x]));
+    return drag.order.map((id) => byId.get(id)).filter(Boolean);
+  };
+
+  // FLIP: after each reorder, glide every row from its previous position to its
+  // new one so the list rearranges smoothly instead of snapping. Runs after the
+  // DOM updates; skipped (and any leftover transforms cleared) when not dragging.
+  const flipPrev = useRef(new Map());
+  useLayoutEffect(() => {
+    const map = rowRefs.current;
+    if (!drag) {
+      map.forEach((el) => { if (el) { el.style.transition = ''; el.style.transform = ''; } });
+      flipPrev.current = new Map();
+      return;
+    }
+    const tops = new Map();
+    map.forEach((el, id) => { if (el) tops.set(id, el.getBoundingClientRect().top); });
+    tops.forEach((newTop, id) => {
+      const oldTop = flipPrev.current.get(id);
+      const el = map.get(id);
+      if (el && oldTop != null && oldTop !== newTop) {
+        el.style.transition = 'none';
+        el.style.transform = `translateY(${oldTop - newTop}px)`;
+        requestAnimationFrame(() => {
+          el.style.transition = 'transform 190ms cubic-bezier(0.2, 0, 0, 1)';
+          el.style.transform = '';
+        });
+      }
+    });
+    flipPrev.current = tops;
+  });
 
   const add = () => {
     const title = draft.trim();
@@ -163,7 +242,10 @@ export default function TareasSection({ rootOnBack }) {
           className="tareas-drag"
           aria-label={t('tareas.reorder')}
           title={t('tareas.reorder')}
-          {...handleProps(listKey, ids, task.id)}
+          onPointerDown={(e) => onDragStart(e, listKey, ids, task.id)}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          onPointerCancel={onDragEnd}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M4 8h16M4 12h16M4 16h16" />
