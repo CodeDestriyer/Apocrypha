@@ -3,7 +3,7 @@ import { useStrings } from '../strings.jsx';
 import { occursOn } from './calendarRecur.js';
 import {
   listEvents, saveEvent, deleteEvent,
-  pushSupported, pushState, enablePush, disablePush,
+  pushInitial, pushState, enablePush, disablePush,
 } from './calendarStore.js';
 
 // Calendario — Google-Calendar-style views (Día / Semana / Mes / Año) over
@@ -138,7 +138,8 @@ export default function CalendarioSection({ rootOnBack }) {
   const scrollTop = useRef(null);    // time-grid scroll, kept across paging
   const [events, setEvents] = useState([]);
   const [draft, setDraft] = useState(null); // event being created/edited
-  const [push, setPush] = useState('unsupported');
+  // Seeded synchronously so the bell shows even if the SW lookup stalls.
+  const [push, setPush] = useState(pushInitial);
 
   useEffect(() => {
     let alive = true;

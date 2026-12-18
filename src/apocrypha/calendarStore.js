@@ -43,6 +43,9 @@ async function registration() {
   return (await navigator.serviceWorker.getRegistration()) || navigator.serviceWorker.ready;
 }
 
+export const pushInitial = () =>
+  !pushSupported() ? 'unsupported' : Notification.permission === 'denied' ? 'denied' : 'off';
+
 // 'on' | 'off' | 'denied' | 'unsupported'
 export async function pushState() {
   if (!pushSupported()) return 'unsupported';
