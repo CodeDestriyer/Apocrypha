@@ -18,6 +18,7 @@ import TareasSection from './apocrypha/TareasSection.jsx';
 import { useHabitTaskSync } from './apocrypha/habitTasks.js';
 import { useBankSync } from './apocrypha/bank.js';
 import FinanzasSection from './apocrypha/FinanzasSection.jsx';
+import GastosSection from './apocrypha/GastosSection.jsx';
 import LoginScreen from './LoginScreen.jsx';
 import { isInAppBrowser } from './inAppBrowser.js';
 import { markOwnerDevice } from './analytics.js';
@@ -236,6 +237,7 @@ function Shell() {
             {view === 'habitos' && <HabitosSection rootOnBack={() => setView('home')} />}
             {view === 'tareas' && <TareasSection rootOnBack={() => setView('home')} />}
             {view === 'finanzas' && <FinanzasSection rootOnBack={() => setView('home')} />}
+            {view === 'gastos' && <GastosSection rootOnBack={() => setView('home')} />}
             {view === 'salud' && <SaludSection rootOnBack={() => setView('home')} />}
             {view === 'idiomas' && <IdiomasSection rootOnBack={() => setView('home')} />}
           </main>
@@ -267,6 +269,8 @@ function Shell() {
             ? <TareasSection rootOnBack={() => setView('home')} />
             : view === 'finanzas'
             ? <FinanzasSection rootOnBack={() => setView('home')} />
+            : view === 'gastos'
+            ? <GastosSection rootOnBack={() => setView('home')} />
             : <CharacterPage onNavigate={setView} mobile />
           }
         </div>

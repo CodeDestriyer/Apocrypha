@@ -3,34 +3,10 @@ import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import { isAdmin } from '../varkanis/admin.js';
+import { fmtEur, parseAmount, newId } from './money.js';
 import { loadBankLinks, bankAction, bankAccounts, linkedAmount, applyBankBalances } from './bank.js';
 
-const newId = () =>
-  (typeof crypto !== 'undefined' && crypto.randomUUID)
-    ? crypto.randomUUID()
-    : String(Date.now()) + Math.random().toString(36).slice(2, 8);
-
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
-
-// One currency (EUR), so the section sums every account into a total balance.
-const fmtEur = (n) => {
-  const v = Number(n) || 0;
-  try {
-    return new Intl.NumberFormat('es-ES', {
-      style: 'currency', currency: 'EUR', maximumFractionDigits: 2,
-    }).format(v);
-  } catch {
-    return `${v.toFixed(2)} €`;
-  }
-};
-
-const parseAmount = (s) => {
-  if (typeof s === 'number') return Number.isFinite(s) ? s : 0;
-  if (typeof s !== 'string') return 0;
-  const cleaned = s.replace(/\s/g, '').replace(',', '.').replace(/[^0-9.\-]/g, '');
-  const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : 0;
-};
 
 const EMPTY_DRAFT = { name: '', amount: '', bank: [] };
 

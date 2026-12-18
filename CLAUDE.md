@@ -226,6 +226,13 @@ Env (Vercel): `ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PRIVATE_KEY` (the .pem
 contents), `CRON_SECRET`; optional `ENABLE_BANKING_REDIRECT_URL` (default
 `https://www.varkanis.com/api/bank`, must match the app's registered URL).
 
+## Gastos fijos (Héroe › Gastos fijos)
+
+`src/apocrypha/GastosSection.jsx`: monthly expenses in `profiles.fixed_expenses`
+(`[{ id, name, amount, created_at }]`, EUR/month, mergeable column). Shows the
+monthly total and ×12. Independent of Finanzas — never touches the balance.
+Money helpers shared with Finanzas live in `money.js`.
+
 ## Profile data / Supabase note
 
 User profiles (stats, skills, goals, etc.) are stored in Supabase. `DEFAULT_STATS` in `src/supabase.js` only applies on profile **creation** — changing labels there does not update existing rows. `loadProfile()` runs a `reconcileStats()` migration on read that normalizes existing profiles to current defaults (preserving values by position). When renaming/reordering stats, update `DEFAULT_STATS` and the migration handles the rest on next page load.
