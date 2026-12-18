@@ -57,12 +57,7 @@ const b64ToBytes = (b64) => {
   return Uint8Array.from(s, (c) => c.charCodeAt(0));
 };
 
-// Ask for permission first and synchronously from the click: iOS refuses the
-// prompt once the user gesture has been spent on awaits.
-export async function enablePush() {
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
-  const reg = await registration();
+async function subscribeAndSave(reg) {
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
     const r = await fetch('/api/push?key');
@@ -76,6 +71,22 @@ export async function enablePush() {
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid',
   });
   if (error) throw error;
+}
+
+// On every app start: a subscription can die without the page knowing (SW
+// unregistered by the splash recovery, browser rotation, cleared site data).
+// With permission already granted, re-subscribing needs no prompt.
+export async function resyncPush() {
+  if (!pushSupported() || Notification.permission !== 'granted') return;
+  try { await subscribeAndSave(await navigator.serviceWorker.ready); } catch { /* next start */ }
+}
+
+// Ask for permission first and synchronously from the click: iOS refuses the
+// prompt once the user gesture has been spent on awaits.
+export async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
+  await subscribeAndSave(await registration());
   return 'on';
 }
 

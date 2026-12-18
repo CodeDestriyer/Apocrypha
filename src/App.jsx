@@ -10,6 +10,7 @@ import RulesSection from './apocrypha/RulesSection.jsx';
 import ConocimientoSection from './apocrypha/ConocimientoSection.jsx';
 import PizarraSection from './apocrypha/PizarraSection.jsx';
 import CalendarioSection from './apocrypha/CalendarioSection.jsx';
+import { resyncPush } from './apocrypha/calendarStore.js';
 import SaludSection from './apocrypha/SaludSection.jsx';
 import PesoSection from './apocrypha/PesoSection.jsx';
 import HabitosSection from './apocrypha/HabitosSection.jsx';
@@ -160,6 +161,7 @@ function Shell() {
   const gated = GATE_ENABLED && inApp && !bypassGate;
   useHabitTaskSync(status === 'ready');
   useBankSync(status === 'ready');
+  useEffect(() => { if (status === 'ready') resyncPush(); }, [status]);
 
   useEffect(() => {
     // Clear the splash stuck-recovery timer once we render real content —

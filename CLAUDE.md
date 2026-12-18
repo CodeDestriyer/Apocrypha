@@ -179,9 +179,12 @@ clicking a day with events opens Día, an empty day opens the new-event form.
 
 Reminders: Web Push on the morning of each occurrence. Devices subscribe via the
 bell (or on saving an event with "Avisar") into `public.push_subscriptions`
-(endpoint, keys, tz). `api/push.js` serves the VAPID public key (`?key`) and is
-hit daily by a Vercel cron (07:23 UTC, ≈08–09 Madrid; Hobby fires within that
-hour). It pushes each due event once per day (`notified_on`) and drops 404/410
+(endpoint, keys, tz). With permission already granted, every app start
+re-subscribes silently (`resyncPush`, from App.jsx): subscriptions die without
+the page knowing — notably when main.jsx's splash recovery unregisters the SW.
+`api/push.js` serves the VAPID public key (`?key`) and is
+hit daily by a Vercel cron (07:23 UTC; Hobby fires late — seen up to ~1h —
+so ≈08:00–09:30 Madrid). It pushes each due event once per day (`notified_on`) and drops 404/410
 subscriptions. On iPhone push only works in the home-screen PWA (iOS 16.4+).
 
 Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push
