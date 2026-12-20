@@ -195,6 +195,7 @@ const DICT = {
   'habits.mark.nutricion': 'Nutrición',
   'habits.mark.descanso': 'Descanso',
   'habits.mark.tareas': 'Tareas',
+  'habits.mark.evento': 'Eventos',
   'habits.mark.otros': 'Otros',
   'habits.reset': 'Reiniciar',
   'habits.resetConfirm': '¿Reiniciar el contador? Perderás el tiempo acumulado.',
