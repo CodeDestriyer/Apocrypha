@@ -32,11 +32,11 @@ const isoLocal = (d) => {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 };
-// Sunday-start week containing `d`.
+// Monday-start week containing `d`.
 const startOfWeek = (d) => {
   const dt = new Date(d);
   dt.setHours(0, 0, 0, 0);
-  dt.setDate(dt.getDate() - dt.getDay()); // getDay(): 0 = Sunday
+  dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
   return dt;
 };
 // Signed 0.1-kg delta, or null.
@@ -46,7 +46,7 @@ const fmtDelta = (n) => {
   if (r === 0) return '0';
   return (r > 0 ? '+' : '−') + Math.abs(r);
 };
-const WEEK_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']; // Dom..Sáb
+const WEEK_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
 
@@ -75,10 +75,9 @@ export default function PesoSection({ rootOnBack }) {
   const goPrevWeek = () => setWeekOffset((o) => o - 1);
   const goNextWeek = () => setWeekOffset((o) => Math.min(0, o + 1));
 
-  // Shown week (Sun→Sat): one representative weight per day (the last
+  // Shown week (Mon→Sun): one representative weight per day (the last
   // measurement that day), each day's delta vs. the previous logged
-  // measurement, and the week-over-week total (last weigh-in before this
-  // week vs. the last weigh-in this week).
+  // measurement, and the week total (first vs. last weigh-in of the week).
   const week = useMemo(() => {
     // Last measurement of each date, and dates in ascending order.
     const asc = [...log].sort((a, b) =>
@@ -112,15 +111,9 @@ export default function PesoSection({ rootOnBack }) {
       });
     }
     const logged = days.filter((d) => d.weight != null);
-    // Week-over-week total: the last logged weight *before* this week vs. the
-    // last logged weight this week (positive = lost). This counts the
-    // carry-over from the previous weigh-in, so a single logged day this week
-    // is enough — unlike the old first−last-within-the-week total. Falls back
-    // to null (shown as "—") when there's no earlier weigh-in to compare to.
-    const prevRef = prevWeight(isoLocal(start));
-    const thisFinal = logged.length ? logged[logged.length - 1].weight : null;
-    const total = prevRef != null && thisFinal != null
-      ? prevRef - thisFinal
+    // Positive = lost. One weigh-in → 0, none → null ("—").
+    const total = logged.length
+      ? logged[0].weight - logged[logged.length - 1].weight
       : null;
     return { days, total, count: logged.length };
   }, [log, weekOffset]);
