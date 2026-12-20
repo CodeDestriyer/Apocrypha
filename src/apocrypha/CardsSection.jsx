@@ -980,6 +980,7 @@ function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, 
             key={c.id}
             card={c}
             allTags={allDeckTags}
+            allWords={allWords}
             onTagClick={(tg) => setQuery((q) => (q.replace(/^#/, '') === tg ? '' : `#${tg}`))}
             onRemove={() => onRemoveCard(c.id)}
             onUpdate={(patch) => onEditCard(c.id, patch)}
