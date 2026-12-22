@@ -1,4 +1,4 @@
-import { ATENCION, MENTES } from '../products.js';
+import { MENTES } from '../products.js';
 
 // ADHD self-report screening. 18 items, 3-point scale. Adapted from WHO ASRS v1.1 /
 // DSM-5 ADHD symptom list. Educational use only.
@@ -66,7 +66,7 @@ export const ADHD = {
   },
   // Product card under the result: first entry whose bands
   // include the result (no bands = any result).
-  upsell: [{ bands: ['mid', 'high'], product: ATENCION }, { product: MENTES }],
+  upsell: [{ product: MENTES }],
 };
 
 // Dark Triad self-report. 18 items, 5-point agree-disagree scale (0..4),
@@ -690,7 +690,7 @@ export const SILICON_MIND = {
     adapted: 'Tienes una fuerte vena racional y capacidad sistémica. Valoras el orden y la lógica, pero mantienes la capacidad de "ponerte la máscara" social cuando el negocio lo requiere. Eres el puente entre el caos humano y los sistemas puros.',
     silicon: 'Tu mente opera con la precisión de un procesador de última generación. Los sesgos emocionales y las sutilezas sociales inútiles están desactivados por defecto. Tienes una tolerancia al ruido bajísima y un potencial de hiperenfoque masivo. Eres un arquitecto nativo de sistemas, aunque los humanos a veces te parezcan NPC mal programados.',
   },
-  upsell: [{ product: ATENCION }],
+  upsell: [{ product: MENTES }],
 };
 
 // Hosted elsewhere: the card links out instead of opening TestRunner.
