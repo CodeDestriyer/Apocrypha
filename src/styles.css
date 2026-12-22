@@ -3328,7 +3328,6 @@ body {
   font-size: 34px; font-weight: 700; line-height: 1;
   color: var(--wine);
 }
-.finanzas-total-value--pos { color: #3f7a4a; }
 .finanzas-total-value--neg { color: var(--danger); }
 .finanzas-total-sub { font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .finanzas-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

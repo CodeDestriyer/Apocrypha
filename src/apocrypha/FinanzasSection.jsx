@@ -229,7 +229,7 @@ export default function FinanzasSection({ rootOnBack }) {
       <div className="finanzas">
         <div className="finanzas-total">
           <span className="finanzas-total-label">{t('finanzas.total')}</span>
-          <span className={`finanzas-total-value ${total < 0 ? 'finanzas-total-value--neg' : 'finanzas-total-value--pos'}`}>{fmtEur(total)}</span>
+          <span className="finanzas-total-value">{fmtEur(total)}</span>
         </div>
 
         {editing != null && (
