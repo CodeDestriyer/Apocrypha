@@ -66,8 +66,8 @@ export default function GastosSection({ rootOnBack }) {
       <div className="finanzas">
         <div className="finanzas-total">
           <span className="finanzas-total-label">{t('gastos.monthly')}</span>
-          <span className="finanzas-total-value">{fmtEur(total)}</span>
-          <span className="finanzas-total-sub">{fmtEur(total * 12)} {t('gastos.perYear')}</span>
+          <span className="finanzas-total-value finanzas-total-value--neg">{fmtEur(-total)}</span>
+          <span className="finanzas-total-sub">{fmtEur(-total * 12)} {t('gastos.perYear')}</span>
         </div>
 
         {editing != null && (
