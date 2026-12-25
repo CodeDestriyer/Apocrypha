@@ -3301,7 +3301,7 @@ body {
 }
 .habito-precedent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wine); flex: 0 0 auto; }
 .habito-precedent-input { flex: 1 1 100%; resize: vertical; line-height: 1.45; }
-.habito-precedent-body { flex: 1; min-width: 0; }
+.habito-precedent-body { flex: 1; min-width: 0; text-align: left; }
 .habito-precedent-date { font-size: 12px; color: var(--text-dim); text-transform: capitalize; }
 .habito-precedent-reason { margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .habito-precedent-del {
