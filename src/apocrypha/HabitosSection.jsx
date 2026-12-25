@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
+import WeightRuler from './WeightRuler.jsx';
 import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitTypes.jsx';
 import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape } from './taskTypes.jsx';
 import { habitPatch, habitTaskType } from './habitTasks.js';
@@ -45,7 +46,7 @@ const fmtPrecedent = (iso) => {
 // of their `taskType` (habitTasks.js). A habit is
 // { id, name, since, type?, taskType?, taskUntil?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct } (pct = how much
-// of the day's ascesis got done anyway, 0–99).
+// of the day's ascesis got done anyway, 0–95).
 // Pendientes (profile.habits_pending) are ascesis queued for later — no clock
 // until "Empezar" moves one into habits, starting from that moment.
 export default function HabitosSection({ rootOnBack }) {
@@ -76,7 +77,8 @@ export default function HabitosSection({ rootOnBack }) {
   const [detailId, setDetailId] = useState(null); // habit open in its full-screen detail
   const [precDate, setPrecDate] = useState(null); // YYYY-MM-DD; null = today
   const [precReason, setPrecReason] = useState('');
-  const [precPct, setPrecPct] = useState(''); // digits as typed; '' = not filled in
+  const [precPct, setPrecPct] = useState(null); // null until the ruler is touched
+  const [precOpen, setPrecOpen] = useState(false);
   const menuRef = useRef(null);
   useEffect(() => {
     if (menuId == null) return;
@@ -194,28 +196,33 @@ export default function HabitosSection({ rootOnBack }) {
   };
   const cancelEdit = () => setEditId(null);
 
+  const closePrecedent = () => {
+    setPrecOpen(false);
+    setPrecDate(null);
+    setPrecReason('');
+    setPrecPct(null);
+  };
+
   // ---- Detail view (click a card) ----------------------------------------
-  const openDetail = (hb) => { setMenuId(null); setEditId(null); setPrecDate(null); setPrecReason(''); setPrecPct(''); setDetailId(hb.id); };
+  const openDetail = (hb) => { setMenuId(null); setEditId(null); closePrecedent(); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
   // A "precedente" marks a day (today by default) as a slip — logged, but the counter keeps running
   // (unlike reset, which zeroes the clock).
   const addPrecedent = () => {
     const reason = precReason.trim();
-    if (!reason || precPct === '') return;
+    if (!reason || precPct == null) return;
     const d = new Date();
     if (precDate) {
       const [y, m, day] = precDate.split('-').map(Number);
       d.setFullYear(y, m - 1, day);
     }
-    const item = { id: newId(), at: d.toISOString(), reason, pct: Number(precPct) };
+    const item = { id: newId(), at: d.toISOString(), reason, pct: precPct };
     setHabits((h) => h.map((x) => (
       x.id === detailId
         ? { ...x, precedents: sortPrecedents([...precedentsOf(x), item]) }
         : x
     )));
-    setPrecDate(null);
-    setPrecReason('');
-    setPrecPct('');
+    closePrecedent();
   };
   const removePrecedent = (id) =>
     setHabits((h) => h.map((x) => (
@@ -414,49 +421,66 @@ export default function HabitosSection({ rootOnBack }) {
         {editing ? renderEditForm() : (
           <div className="habito-detail">
             {note && <p className="habito-note-view">{note}</p>}
-            <div className="habito-precedent-new">
-              <textarea
-                className="cards-field-input habito-precedent-input"
-                value={precReason}
-                placeholder={t('habits.precedentReason')}
-                aria-label={t('habits.precedentReason')}
-                onChange={(e) => setPrecReason(e.target.value)}
-                rows={2}
-                maxLength={500}
-              />
-              <label
-                className="peso-datechip"
-                onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
-              >
-                <svg className="peso-datechip-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="4.5" width="18" height="16.5" rx="2"/>
-                  <path d="M3 9h18M8 2.5v4M16 2.5v4"/>
-                </svg>
-                <span className="peso-datechip-text">{precDay === today ? t('weight.today') : fmtSince(`${precDay}T12:00`)}</span>
-                <input
-                  className="peso-datechip-input"
-                  type="date"
-                  value={precDay}
-                  max={today}
-                  onChange={(e) => setPrecDate(e.target.value || null)}
-                  aria-label={t('habits.precedentDate')}
+            {precOpen ? (
+              <div className="cards-panel habito-precedent-form">
+                <textarea
+                  className="cards-field-input habito-precedent-input"
+                  value={precReason}
+                  placeholder={t('habits.precedentReason')}
+                  aria-label={t('habits.precedentReason')}
+                  onChange={(e) => setPrecReason(e.target.value)}
+                  rows={2}
+                  autoFocus
+                  maxLength={500}
                 />
-              </label>
-              <label className="habito-precedent-pct">
-                <input
-                  type="text"
-                  inputMode="numeric"
+                <WeightRuler
                   value={precPct}
-                  placeholder="0–99"
-                  onChange={(e) => setPrecPct(e.target.value.replace(/\D/g, '').slice(0, 2))}
-                  aria-label={t('habits.precedentPct')}
+                  onChange={setPrecPct}
+                  min={0}
+                  max={95}
+                  step={5}
+                  majorEvery={2}
+                  tickGap={16}
+                  decimals={0}
+                  defaultValue={0}
+                  unit="%"
+                  label={t('habits.precedentPct')}
+                  required
                 />
-                %
-              </label>
-              <button className="habito-precedent-btn" onClick={addPrecedent} disabled={precDay > today || !precReason.trim() || precPct === ''}>
+                <label
+                  className="peso-datechip"
+                  onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
+                >
+                  <svg className="peso-datechip-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="4.5" width="18" height="16.5" rx="2"/>
+                    <path d="M3 9h18M8 2.5v4M16 2.5v4"/>
+                  </svg>
+                  <span className="peso-datechip-text">{precDay === today ? t('weight.today') : fmtSince(`${precDay}T12:00`)}</span>
+                  <input
+                    className="peso-datechip-input"
+                    type="date"
+                    value={precDay}
+                    max={today}
+                    onChange={(e) => setPrecDate(e.target.value || null)}
+                    aria-label={t('habits.precedentDate')}
+                  />
+                </label>
+                <div className="cards-panel-actions">
+                  <button className="cards-secondary-btn" onClick={closePrecedent}>{t('cards.cancel')}</button>
+                  <button
+                    className="cards-primary-btn"
+                    onClick={addPrecedent}
+                    disabled={precDay > today || !precReason.trim() || precPct == null}
+                  >
+                    {t('body.save')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="habito-precedent-btn" onClick={() => setPrecOpen(true)}>
                 {t('habits.addPrecedent')}
               </button>
-            </div>
+            )}
             {precedents.length > 0 && (
               <div className="habito-precedents">
                 <div className="habito-precedents-head">

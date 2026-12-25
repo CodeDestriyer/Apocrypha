@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 // haptic buzz (Android/Chrome only — iOS Safari has no web Vibration API,
 // so it silently falls back to the visual scrub). Tap the big number to
 // type a value directly, which is quicker for a large jump.
+// Also dials the percentage of an Ascesis precedente (`step`, `majorEvery`,
+// `tickGap`). With `required`, an unset value reads "—" until the ruler is
+// touched, and there is no typing.
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-const round1 = (v) => Math.round(v * 10) / 10;
 
 // Short vibration on each tick. Wrapped so unsupported platforms no-op.
 const buzz = (ms) => {
@@ -23,20 +25,27 @@ export default function WeightRuler({
   unit = 'kg',
   compact = false,
   defaultValue = 70,
+  step = 0.1,
+  majorEvery = 10,
+  tickGap,
+  decimals = 1,
+  required = false,
+  label,
 }) {
-  const step = 0.1;
+  const round1 = (v) => Math.round(Math.round(v / step) * step * 10) / 10;
   const trackRef = useRef(null);
   const drag = useRef(null);
   const [width, setWidth] = useState(0);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
 
+  const unset = required && value == null;
   const val = (typeof value === 'number' && Number.isFinite(value))
     ? clamp(round1(value), min, max)
     : defaultValue;
 
   // Minor-tick spacing in px (how far a 0.1-kg turn moves the ruler).
-  const PPS = compact ? 8 : 11;
+  const PPS = tickGap ?? (compact ? 8 : 11);
 
   // Keep `width` in sync with the track so the tick window fills it.
   useEffect(() => {
@@ -56,7 +65,7 @@ export default function WeightRuler({
 
   const commit = (next) => {
     const v = clamp(round1(next), min, max);
-    if (v !== val) { buzz(compact ? 3 : 4); onChange(v); }
+    if (v !== val || unset) { buzz(compact ? 3 : 4); onChange(v); }
   };
 
   // ── Pointer drag: right = lighter, left = heavier (strip scrubs like film)
@@ -64,6 +73,7 @@ export default function WeightRuler({
     if (typing) return;
     try { trackRef.current.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     drag.current = { startX: e.clientX, startVal: val, last: val };
+    if (unset) onChange(val);
     e.preventDefault();
   };
   const onPointerMove = (e) => {
@@ -86,9 +96,9 @@ export default function WeightRuler({
     commit(val + (e.deltaY > 0 ? -step : step));
   };
 
-  // Keyboard a11y: arrows step, shift = 1 kg.
+  // Keyboard a11y: arrows step, shift = one major tick.
   const onKeyDown = (e) => {
-    const big = e.shiftKey ? 1 : step;
+    const big = e.shiftKey ? step * majorEvery : step;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); commit(val - big); }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); commit(val + big); }
   };
@@ -102,15 +112,15 @@ export default function WeightRuler({
 
   // ── Build only the ticks that fall inside the visible window.
   const centerX = width / 2;
-  const centerTenth = Math.round(val * 10);
+  const centerTick = Math.round(val / step);
   const half = Math.ceil(centerX / PPS) + 2;
   const ticks = [];
-  for (let t = centerTenth - half; t <= centerTenth + half; t++) {
-    const tv = t / 10;
+  for (let t = centerTick - half; t <= centerTick + half; t++) {
+    const tv = round1(t * step);
     if (tv < min || tv > max) continue;
-    const x = centerX + (t - val * 10) * PPS; // px offset of this tick from the needle
-    const major = t % 10 === 0;
-    const mid = t % 5 === 0;
+    const x = centerX + (t - val / step) * PPS; // px offset of this tick from the needle
+    const major = t % majorEvery === 0;
+    const mid = t % (majorEvery / 2) === 0;
     ticks.push(
       <div
         key={t}
@@ -134,9 +144,11 @@ export default function WeightRuler({
             onBlur={commitTyped}
             onKeyDown={(e) => { if (e.key === 'Enter') commitTyped(); if (e.key === 'Escape') setTyping(false); }}
           />
+        ) : required ? (
+          <span className="peso-ruler-value peso-ruler-value--static">{unset ? '—' : val.toFixed(decimals)}</span>
         ) : (
           <button type="button" className="peso-ruler-value" onClick={openType} aria-label={`${val} ${unit}`}>
-            {val.toFixed(1)}
+            {val.toFixed(decimals)}
           </button>
         )}
         <span className="peso-ruler-unit">{unit}</span>
@@ -146,11 +158,12 @@ export default function WeightRuler({
         ref={trackRef}
         className="peso-ruler-track"
         role="slider"
+        aria-label={label}
         tabIndex={0}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={val}
-        aria-valuetext={`${val} ${unit}`}
+        aria-valuetext={unset ? '—' : `${val} ${unit}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

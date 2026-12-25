@@ -3269,8 +3269,10 @@ body {
 .habito-gear--header { position: relative; top: auto; right: auto; justify-self: end; }
 .habito-gear--header .cards-gear-menu { top: calc(100% + 8px); }
 .desktop-content .habito-gear--header { position: relative; top: auto; right: auto; transform: none; }
-.habito-precedent-new { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.habito-precedent-form { margin: 0; gap: 14px; }
+.habito-precedent-form .peso-datechip { align-self: center; }
 .habito-precedent-btn {
+  align-self: flex-start;
   border: 1px solid var(--wine);
   border-radius: 8px;
   background: var(--wine); color: #fff;
@@ -3300,18 +3302,7 @@ body {
   background: var(--paper); padding: 9px 12px;
 }
 .habito-precedent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wine); flex: 0 0 auto; }
-.habito-precedent-input { flex: 1 1 100%; resize: vertical; line-height: 1.45; }
-.habito-precedent-pct {
-  display: inline-flex; align-items: center; gap: 4px;
-  border: 1px solid var(--line); border-radius: 8px;
-  background: var(--paper); color: var(--ink);
-  padding: 0 12px; font-size: 14px;
-}
-.habito-precedent-pct input {
-  width: 5ch; padding: 0; border: none; outline: none; background: none;
-  color: inherit; font: inherit; font-size: 16px; text-align: right;
-}
-.habito-precedent-pct:focus-within { border-color: var(--wine); }
+.habito-precedent-input { resize: vertical; line-height: 1.45; }
 .habito-precedent-done { font-size: 14px; font-weight: 700; color: var(--wine); white-space: nowrap; }
 .habito-precedent-body { flex: 1; min-width: 0; text-align: left; }
 .habito-precedent-date { font-size: 12px; color: var(--text-dim); text-transform: capitalize; }
@@ -3429,6 +3420,7 @@ body {
   cursor: text; letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
 }
+.peso-ruler-value--static { cursor: default; }
 .peso-ruler--compact .peso-ruler-value { font-size: 28px; }
 .peso-ruler-unit { font-family: 'Cinzel', serif; font-size: 15px; color: var(--text-dim); }
 .peso-ruler--compact .peso-ruler-unit { font-size: 13px; }
