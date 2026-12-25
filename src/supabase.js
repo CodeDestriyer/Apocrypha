@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { precedentsOf, sortPrecedents } from './apocrypha/precedents.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -331,14 +332,35 @@ export function mergeDecks(base, mine, theirs) {
   return out;
 }
 
+// 3-way merge of habits. Field by field, because habits also change on their own
+// (`taskUntil` rolls daily): a stale tab doing that must not take the whole habit
+// and drop precedents logged on another device.
+export function mergeHabits(base, mine, theirs) {
+  const find = (list, id) => (Array.isArray(list) ? list : []).find((x) => x?.id === id);
+  return mergeArrayById(base, mine, theirs).map((h) => {
+    const b = find(base, h.id), m = find(mine, h.id), t = find(theirs, h.id);
+    if (!b || !m || !t) return h;
+    const out = { ...t };
+    for (const k of new Set([...Object.keys(b), ...Object.keys(m)])) {
+      if (sameValue(m[k], b[k])) continue;
+      if (k in m) out[k] = m[k];
+      else delete out[k];
+    }
+    if (m.precedents || t.precedents) {
+      out.precedents = sortPrecedents(mergeArrayById(precedentsOf(b), precedentsOf(m), precedentsOf(t)));
+    }
+    return out;
+  });
+}
+
 // Columns that get a 3-way merge on save instead of a blind overwrite, so
 // concurrent edits from another device aren't clobbered. Each is an array of
-// objects with a stable `id` (decks additionally nest cards; rule_layout uses a
+// objects with a stable `id` (decks additionally nest cards, habits nest precedents; rule_layout uses a
 // composite key).
 export const MERGEABLE_COLUMNS = [
   'rules', 'rule_groups', 'rule_layout',
   'notes', 'note_groups', 'note_layout',
-  'tasks', 'decks', 'habits_pending', 'fixed_expenses',
+  'tasks', 'decks', 'habits', 'habits_pending', 'fixed_expenses',
 ];
 
 // Columns holding a layout tree rather than a flat list of {id} items.
@@ -364,6 +386,7 @@ export async function mergeProfilePatch(patch, base, mine) {
   for (const k of touched) {
     if (LAYOUT_COLUMNS.has(k)) out[k] = mergeLayout(b[k], m[k], theirs[k]);
     else if (k === 'decks') out[k] = mergeDecks(b[k], m[k], theirs[k]);
+    else if (k === 'habits') out[k] = mergeHabits(b[k], m[k], theirs[k]);
     else out[k] = mergeArrayById(b[k], m[k], theirs[k]); // rules/notes, groups, tasks
   }
   return out;
