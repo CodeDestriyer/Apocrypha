@@ -3269,8 +3269,8 @@ body {
 .habito-gear--header { position: relative; top: auto; right: auto; justify-self: end; }
 .habito-gear--header .cards-gear-menu { top: calc(100% + 8px); }
 .desktop-content .habito-gear--header { position: relative; top: auto; right: auto; transform: none; }
+.habito-precedent-new { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .habito-precedent-btn {
-  align-self: flex-start;
   border: 1px solid var(--wine);
   border-radius: 8px;
   background: var(--wine); color: #fff;
@@ -3281,6 +3281,7 @@ body {
 }
 .habito-precedent-btn:hover { filter: brightness(1.08); }
 .habito-precedent-btn:active { filter: brightness(0.92); }
+.habito-precedent-btn:disabled { opacity: 0.45; cursor: default; }
 .habito-precedents { display: flex; flex-direction: column; gap: 8px; }
 .habito-precedents-head {
   display: flex; align-items: center; gap: 8px;

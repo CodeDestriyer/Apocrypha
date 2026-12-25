@@ -203,6 +203,7 @@ const DICT = {
   'habits.notePlaceholder': 'Nota…',
   'habits.addPrecedent': 'Crear precedente',
   'habits.precedents': 'Precedentes',
+  'habits.precedentDate': 'Fecha',
   'habits.pending': 'Pendientes',
   'habits.start': 'Empezar',
   'body.unit': 'kg',

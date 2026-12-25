@@ -27,9 +27,10 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 const pad = (n) => String(n).padStart(2, '0');
 const fmtSince = (iso) => {
   try {
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch { return iso; }
 };
+const dayInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtPrecedent = (iso) => {
   try {
     return new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -70,6 +71,7 @@ export default function HabitosSection({ rootOnBack }) {
   const [editNote, setEditNote] = useState('');
   const [menuId, setMenuId] = useState(null);
   const [detailId, setDetailId] = useState(null); // habit open in its full-screen detail
+  const [precDate, setPrecDate] = useState(null); // YYYY-MM-DD; null = today
   const menuRef = useRef(null);
   useEffect(() => {
     if (menuId == null) return;
@@ -188,17 +190,24 @@ export default function HabitosSection({ rootOnBack }) {
   const cancelEdit = () => setEditId(null);
 
   // ---- Detail view (click a card) ----------------------------------------
-  const openDetail = (hb) => { setMenuId(null); setEditId(null); setDetailId(hb.id); };
+  const openDetail = (hb) => { setMenuId(null); setEditId(null); setPrecDate(null); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
-  // A "precedente" marks today as a slip — logged, but the counter keeps running
+  // A "precedente" marks a day (today by default) as a slip — logged, but the counter keeps running
   // (unlike reset, which zeroes the clock).
   const addPrecedent = () => {
-    const nowISO = new Date().toISOString();
+    // Keep the current time on the chosen day: the timestamp doubles as the row's id.
+    const d = new Date();
+    if (precDate) {
+      const [y, m, day] = precDate.split('-').map(Number);
+      d.setFullYear(y, m - 1, day);
+    }
+    const ts = d.toISOString();
     setHabits((h) => h.map((x) => (
       x.id === detailId
-        ? { ...x, precedents: [...(Array.isArray(x.precedents) ? x.precedents : []), nowISO] }
+        ? { ...x, precedents: [...arr(x.precedents), ts].sort() }
         : x
     )));
+    setPrecDate(null);
   };
   const removePrecedent = (ts) =>
     setHabits((h) => h.map((x) => (
@@ -370,6 +379,8 @@ export default function HabitosSection({ rootOnBack }) {
     const editing = editId === detail.id;
     const precedents = Array.isArray(detail.precedents) ? detail.precedents : [];
     const note = (detail.note ?? '').trim();
+    const today = dayInput(new Date(now));
+    const precDay = precDate ?? today;
     const gear = editing ? null : (
       <div className="habito-gear habito-gear--header" ref={menuId === detail.id ? menuRef : null}>
         <button
@@ -395,9 +406,29 @@ export default function HabitosSection({ rootOnBack }) {
         {editing ? renderEditForm() : (
           <div className="habito-detail">
             {note && <p className="habito-note-view">{note}</p>}
-            <button className="habito-precedent-btn" onClick={addPrecedent}>
-              {t('habits.addPrecedent')}
-            </button>
+            <div className="habito-precedent-new">
+              <label
+                className="peso-datechip"
+                onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
+              >
+                <svg className="peso-datechip-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="4.5" width="18" height="16.5" rx="2"/>
+                  <path d="M3 9h18M8 2.5v4M16 2.5v4"/>
+                </svg>
+                <span className="peso-datechip-text">{precDay === today ? t('weight.today') : fmtSince(`${precDay}T12:00`)}</span>
+                <input
+                  className="peso-datechip-input"
+                  type="date"
+                  value={precDay}
+                  max={today}
+                  onChange={(e) => setPrecDate(e.target.value || null)}
+                  aria-label={t('habits.precedentDate')}
+                />
+              </label>
+              <button className="habito-precedent-btn" onClick={addPrecedent} disabled={precDay > today}>
+                {t('habits.addPrecedent')}
+              </button>
+            </div>
             {precedents.length > 0 && (
               <div className="habito-precedents">
                 <div className="habito-precedents-head">
