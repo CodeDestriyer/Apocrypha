@@ -46,7 +46,7 @@ const fmtPrecedent = (iso) => {
 // of their `taskType` (habitTasks.js). A habit is
 // { id, name, since, type?, taskType?, taskUntil?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct } (pct = how much
-// of the day's ascesis got done anyway, 0–95).
+// of the day's ascesis got done anyway, 0–100).
 // Pendientes (profile.habits_pending) are ascesis queued for later — no clock
 // until "Empezar" moves one into habits, starting from that moment.
 export default function HabitosSection({ rootOnBack }) {
@@ -437,11 +437,10 @@ export default function HabitosSection({ rootOnBack }) {
                   value={precPct}
                   onChange={setPrecPct}
                   min={0}
-                  max={95}
+                  max={100}
                   step={5}
                   majorEvery={2}
                   tickGap={16}
-                  decimals={0}
                   defaultValue={0}
                   unit="%"
                   label={t('habits.precedentPct')}

@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 // so it silently falls back to the visual scrub). Tap the big number to
 // type a value directly, which is quicker for a large jump.
 // Also dials the percentage of an Ascesis precedente (`step`, `majorEvery`,
-// `tickGap`). With `required`, an unset value reads "—" until the ruler is
-// touched, and there is no typing.
+// `tickGap`). With `required` there is no readout or typing, and the needle
+// stays faded until the ruler is touched.
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
@@ -28,7 +28,6 @@ export default function WeightRuler({
   step = 0.1,
   majorEvery = 10,
   tickGap,
-  decimals = 1,
   required = false,
   label,
 }) {
@@ -134,7 +133,7 @@ export default function WeightRuler({
 
   return (
     <div className={`peso-ruler${compact ? ' peso-ruler--compact' : ''}`}>
-      <div className="peso-ruler-readout">
+      {!required && <div className="peso-ruler-readout">
         {typing ? (
           <input
             className="peso-ruler-input"
@@ -144,15 +143,13 @@ export default function WeightRuler({
             onBlur={commitTyped}
             onKeyDown={(e) => { if (e.key === 'Enter') commitTyped(); if (e.key === 'Escape') setTyping(false); }}
           />
-        ) : required ? (
-          <span className="peso-ruler-value peso-ruler-value--static">{unset ? '—' : val.toFixed(decimals)}</span>
         ) : (
           <button type="button" className="peso-ruler-value" onClick={openType} aria-label={`${val} ${unit}`}>
-            {val.toFixed(decimals)}
+            {val.toFixed(1)}
           </button>
         )}
         <span className="peso-ruler-unit">{unit}</span>
-      </div>
+      </div>}
 
       <div
         ref={trackRef}
@@ -172,7 +169,7 @@ export default function WeightRuler({
         onKeyDown={onKeyDown}
       >
         <div className="peso-ruler-strip">{ticks}</div>
-        <div className="peso-ruler-needle" aria-hidden="true" />
+        <div className={`peso-ruler-needle${unset ? ' unset' : ''}`} aria-hidden="true" />
       </div>
     </div>
   );
