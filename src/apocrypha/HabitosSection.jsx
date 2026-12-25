@@ -44,7 +44,8 @@ const fmtPrecedent = (iso) => {
 // groups and colours the list; Tareas habits are also handed out daily as tasks
 // of their `taskType` (habitTasks.js). A habit is
 // { id, name, since, type?, taskType?, taskUntil?, precedents?, created_at } on
-// profile.habits; a precedent is { id, at, reason }.
+// profile.habits; a precedent is { id, at, reason, pct } (pct = how much
+// of the day's ascesis got done anyway, 0–99).
 // Pendientes (profile.habits_pending) are ascesis queued for later — no clock
 // until "Empezar" moves one into habits, starting from that moment.
 export default function HabitosSection({ rootOnBack }) {
@@ -75,6 +76,7 @@ export default function HabitosSection({ rootOnBack }) {
   const [detailId, setDetailId] = useState(null); // habit open in its full-screen detail
   const [precDate, setPrecDate] = useState(null); // YYYY-MM-DD; null = today
   const [precReason, setPrecReason] = useState('');
+  const [precPct, setPrecPct] = useState(''); // digits as typed; '' = not filled in
   const menuRef = useRef(null);
   useEffect(() => {
     if (menuId == null) return;
@@ -193,19 +195,19 @@ export default function HabitosSection({ rootOnBack }) {
   const cancelEdit = () => setEditId(null);
 
   // ---- Detail view (click a card) ----------------------------------------
-  const openDetail = (hb) => { setMenuId(null); setEditId(null); setPrecDate(null); setPrecReason(''); setDetailId(hb.id); };
+  const openDetail = (hb) => { setMenuId(null); setEditId(null); setPrecDate(null); setPrecReason(''); setPrecPct(''); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
   // A "precedente" marks a day (today by default) as a slip — logged, but the counter keeps running
   // (unlike reset, which zeroes the clock).
   const addPrecedent = () => {
     const reason = precReason.trim();
-    if (!reason) return;
+    if (!reason || precPct === '') return;
     const d = new Date();
     if (precDate) {
       const [y, m, day] = precDate.split('-').map(Number);
       d.setFullYear(y, m - 1, day);
     }
-    const item = { id: newId(), at: d.toISOString(), reason };
+    const item = { id: newId(), at: d.toISOString(), reason, pct: Number(precPct) };
     setHabits((h) => h.map((x) => (
       x.id === detailId
         ? { ...x, precedents: sortPrecedents([...precedentsOf(x), item]) }
@@ -213,6 +215,7 @@ export default function HabitosSection({ rootOnBack }) {
     )));
     setPrecDate(null);
     setPrecReason('');
+    setPrecPct('');
   };
   const removePrecedent = (id) =>
     setHabits((h) => h.map((x) => (
@@ -439,7 +442,18 @@ export default function HabitosSection({ rootOnBack }) {
                   aria-label={t('habits.precedentDate')}
                 />
               </label>
-              <button className="habito-precedent-btn" onClick={addPrecedent} disabled={precDay > today || !precReason.trim()}>
+              <label className="habito-precedent-pct">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={precPct}
+                  placeholder="0–99"
+                  onChange={(e) => setPrecPct(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                  aria-label={t('habits.precedentPct')}
+                />
+                %
+              </label>
+              <button className="habito-precedent-btn" onClick={addPrecedent} disabled={precDay > today || !precReason.trim() || precPct === ''}>
                 {t('habits.addPrecedent')}
               </button>
             </div>
@@ -457,6 +471,7 @@ export default function HabitosSection({ rootOnBack }) {
                         <span className="habito-precedent-date">{fmtPrecedent(p.at)}</span>
                         {p.reason && <p className="habito-precedent-reason">{p.reason}</p>}
                       </div>
+                      {p.pct != null && <span className="habito-precedent-done">{p.pct} %</span>}
                       <button
                         className="habito-precedent-del"
                         onClick={() => removePrecedent(p.id)}

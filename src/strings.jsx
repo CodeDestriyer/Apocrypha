@@ -205,6 +205,7 @@ const DICT = {
   'habits.precedents': 'Precedentes',
   'habits.precedentDate': 'Fecha',
   'habits.precedentReason': 'Motivo',
+  'habits.precedentPct': 'Porcentaje hecho',
   'habits.pending': 'Pendientes',
   'habits.start': 'Empezar',
   'body.unit': 'kg',
