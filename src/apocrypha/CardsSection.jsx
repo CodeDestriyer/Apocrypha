@@ -1442,6 +1442,21 @@ function StudyView({ deck, studyKey, onGrade, t }) {
   // toggling the panel never touches study progress.
   const [forgot, setForgot] = useState(saved?.forgot ?? []);
   const [showForgot, setShowForgot] = useState(false);
+  // Drill only this session's missed words. Each leaves the pool once graded
+  // "Lo sabía"; when none are left the session falls back to the full deck.
+  const [onlyForgot, setOnlyForgot] = useState(!!saved?.onlyForgot);
+  const pendingOf = (list) => {
+    const ids = new Set(list.filter((w) => !w.learned).map((w) => w.id));
+    return deck.cards.filter((c) => ids.has(c.id));
+  };
+  const pending = pendingOf(forgot);
+  // Even odds: a missed word keeps its old session weight, which would make a
+  // formerly well-known one almost never come up here.
+  const pickForgot = (pool, recentIds) => {
+    const ids = new Set(pool.map((c) => c.id));
+    const seen = recentIds.filter((id) => ids.has(id));
+    return pickCard(pool, seen.slice(0, Math.ceil(pool.length / 2)), () => 1);
+  };
 
   const [dragX, setDragX] = useState(0);
   const [animDir, setAnimDir] = useState(0);
@@ -1451,21 +1466,28 @@ function StudyView({ deck, studyKey, onGrade, t }) {
 
   // Persist a partial study state, keeping the rest from the current render.
   const persist = (patch) => {
-    _study.set(key, { currentId, shown, drawBoxes, forgot, recent, reviewed, known, ...patch });
+    _study.set(key, { currentId, shown, drawBoxes, forgot, recent, reviewed, known, onlyForgot, ...patch });
     _saveSS();
   };
-  const setCurrentId = (v) => { persist({ currentId: v }); _setCurrentId(v); };
   const setShown = (v) => {
     const nv = typeof v === 'function' ? v(shown) : v;
     persist({ shown: nv }); _setShown(nv);
   };
 
+  const switchTo = (next, only) => {
+    persist({ currentId: next.id, shown: false, onlyForgot: only });
+    _setCurrentId(next.id); _setShown(false); setOnlyForgot(only);
+  };
+  const studyForgot = () => { setShowForgot(false); switchTo(pickForgot(pending, recent), true); };
+  const studyDeckAgain = () => switchTo(pickCard(deck.cards, recent, boxOf), false);
+
   // If the current card vanished (deleted / edited out from the deck view) but
   // the deck still has cards, draw a fresh one.
   useEffect(() => {
     if (!currentId || card) return;
-    const next = pickCard(deck.cards, recent, boxOf);
-    if (next) setCurrentId(next.id);
+    const only = onlyForgot && pending.length > 0;
+    const next = only ? pickForgot(pending, recent) : pickCard(deck.cards, recent, boxOf);
+    if (next) switchTo(next, only);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId, card, deck.cards]);
 
@@ -1515,7 +1537,11 @@ function StudyView({ deck, studyKey, onGrade, t }) {
     // repeat the pool.
     const nextReviewed = reviewed + 1;
     const nextKnown = known + (knewIt ? 1 : 0);
-    const next = pickCard(deck.cards, nextRecent, (c) => nextDraw[c.id] ?? (c.box ?? 1));
+    const nextPending = onlyForgot ? pendingOf(nextForgot) : [];
+    const nextOnly = nextPending.length > 0;
+    const next = nextOnly
+      ? pickForgot(nextPending, nextRecent)
+      : pickCard(deck.cards, nextRecent, (c) => nextDraw[c.id] ?? (c.box ?? 1));
     const nextState = {
       currentId: next ? next.id : null,
       shown: false,
@@ -1524,6 +1550,7 @@ function StudyView({ deck, studyKey, onGrade, t }) {
       recent: nextRecent,
       reviewed: nextReviewed,
       known: nextKnown,
+      onlyForgot: nextOnly,
     };
     _study.set(key, nextState);
     _saveSS();
@@ -1534,6 +1561,7 @@ function StudyView({ deck, studyKey, onGrade, t }) {
     setRecent(nextRecent);
     setReviewed(nextReviewed);
     setKnown(nextKnown);
+    setOnlyForgot(nextOnly);
   };
 
   // knewIt → swipe right (dir +1); forgot → swipe left (dir -1)
@@ -1587,6 +1615,18 @@ function StudyView({ deck, studyKey, onGrade, t }) {
         {t('cards.reviewed')}: {reviewed} · {known} ✓
         {forgot.length > 0 && <span className="cards-progress-badge">{forgot.length}</span>}
       </button>
+
+      {onlyForgot && (
+        <button type="button" className="cards-forgot-mode" onClick={studyDeckAgain} aria-label={t('cards.studyAllLabel')} title={t('cards.studyAllLabel')}>
+          {t('cards.forgot')} · {pending.length} <span aria-hidden="true">✕</span>
+        </button>
+      )}
+
+      {showForgot && !onlyForgot && pending.length > 0 && (
+        <button type="button" className="cards-study-btn cards-study-btn--outline cards-forgot-study" onClick={studyForgot}>
+          {t('cards.study')} · {pending.length}
+        </button>
+      )}
 
       {showForgot && (
         <div className="cards-forgot-panel">

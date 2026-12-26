@@ -1038,6 +1038,18 @@ body {
   border-radius: 6px;
   background: var(--cream);
 }
+.cards-forgot-study { padding: 10px; font-size: 15px; }
+.cards-forgot-mode {
+  align-self: center;
+  padding: 4px 12px;
+  border: 1px solid var(--wine);
+  border-radius: 999px;
+  background: var(--wine);
+  color: var(--cream);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
 .cards-forgot-empty {
   padding: 16px;
   text-align: center;
