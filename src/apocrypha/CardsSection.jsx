@@ -1133,7 +1133,12 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, badge = n
     <li className={`card-row${badge != null ? ' card-row--badged' : ''}`}>
       {badge != null && <span className="card-row-badge">{badge}</span>}
       <div className="card-row-front">{card.front}</div>
-      <div className="card-row-back">{card.back}</div>
+      <div className="card-row-back">
+        {card.back}
+        {(card.synonyms?.length ?? 0) > 0 && (
+          <div className="card-row-syns">≈ {card.synonyms.join(', ')}</div>
+        )}
+      </div>
       <div className="cards-gear card-row-gear" ref={menuRef}>
         <button
           className="cards-gear-btn cards-gear-btn--sm"

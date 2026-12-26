@@ -974,6 +974,7 @@ body {
 }
 .card-row-front { font-weight: 500; color: #f5f0e1; }
 .card-row-back { color: #cbbf9f; }
+.card-row-syns { margin-top: 2px; font-size: 0.88em; font-style: italic; opacity: 0.85; }
 
 .card-row-gear { display: flex; align-items: center; }
 .cards-gear-btn--sm { width: 28px; height: 28px; border-radius: 6px; padding: 0; color: #8a7d63; background: transparent; border-color: transparent; }
