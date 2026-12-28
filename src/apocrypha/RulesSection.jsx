@@ -8,6 +8,7 @@ import {
   nodeKey, toTree, reconcileTree, sameTree, findNode, nodeContains,
   removeNode, insertNode, dissolveGroup, collectItemIds, childDropIndex,
 } from './noteTree.js';
+import { readRuleDraft, writeRuleDraft, clearRuleDraft } from './ruleDraft.js';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -143,17 +144,14 @@ export default function RulesSection({ rootOnBack }) {
   const setLayout = (updater) =>
     update((curr) => ({ rule_layout: updater(curr.rule_layout ?? []) }));
 
-  const addRule = (title, body) =>
-    setRules((r) => [
-      { id: newId(), title, body, groupId: null, created_at: new Date().toISOString() },
-      ...r,
-    ]);
   const removeRule = (id) => {
     setRules((r) => r.filter((x) => x.id !== id));
     setLayout((l) => removeNode(l, 'r:' + id));
   };
-  const updateRule = (id, patch) =>
-    setRules((r) => r.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const upsertRule = (rule) =>
+    setRules((r) => (r.some((x) => x.id === rule.id)
+      ? r.map((x) => (x.id === rule.id ? { ...x, ...rule } : x))
+      : [{ groupId: null, ...rule }, ...r]));
   const renameRule = (id, name) =>
     setRules((r) => r.map((x) => (x.id === id ? { ...x, title: name } : x)));
 
@@ -175,10 +173,19 @@ export default function RulesSection({ rootOnBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renderLayout]);
 
-  const [open, setOpen] = useState(null);          // null (list) | 'new' | ruleId (editing)
+  // An edit cut short (tab closed, section left) reopens where it stopped.
+  const [restored] = useState(() => {
+    const d = readRuleDraft(profile.id);
+    if (!d) return null;
+    const live = rules.find((r) => r.id === d.id);
+    return live?.edited_at > d.at ? { ...d, title: live.title, body: live.body, at: live.edited_at } : d;
+  });
+  const draftRef = useRef(restored);
+  const [open, setOpen] = useState(restored ? (restored.orig ? restored.id : 'new') : null); // null (list) | 'new' | ruleId (editing)
   const [reading, setReading] = useState(null);    // null | ruleId (isolated full-page read)
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(restored?.title ?? '');
+  const [body, setBody] = useState(restored?.body ?? '');
+  const [editorRev, setEditorRev] = useState(0);
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false); // rule-page / list-header gear
   const [editingName, setEditingName] = useState(false);
@@ -301,9 +308,59 @@ export default function RulesSection({ rootOnBack }) {
   const readingRule = reading ? (rules.find((r) => r.id === reading) ?? null) : null;
   const isEditing = open === 'new' || !!currentRule;
 
-  const openNew = () => { setReading(null); setMenuOpen(false); setTitle(''); setBody(''); setOpen('new'); };
+  // ── Autosave: the rule exists from the first character typed ──
+  const hasText = (d) => !!(d.title.trim() || d.body.trim());
+  const persistDraft = (d) => {
+    if (!hasText(d)) return;
+    upsertRule({ id: d.id, title: d.title.trim(), body: d.body.trim(), created_at: d.created_at, edited_at: d.at });
+  };
+  const beginDraft = (rule) => {
+    draftRef.current = {
+      user: profile.id,
+      id: rule?.id ?? newId(),
+      title: rule?.title ?? '',
+      body: rule?.body ?? '',
+      created_at: rule?.created_at ?? new Date().toISOString(),
+      at: rule?.edited_at ?? '',
+      orig: rule ? { title: rule.title ?? '', body: rule.body ?? '' } : null,
+    };
+    setTitle(draftRef.current.title);
+    setBody(draftRef.current.body);
+  };
+  const editDraft = (patch) => {
+    if ('title' in patch) setTitle(patch.title);
+    if ('body' in patch) setBody(patch.body);
+    const d = draftRef.current;
+    // The editor also reports changes that leave the text as it was.
+    if (!d || Object.keys(patch).every((k) => patch[k] === d[k])) return;
+    draftRef.current = { ...d, ...patch, at: new Date().toISOString() };
+    writeRuleDraft(draftRef.current);
+    persistDraft(draftRef.current);
+  };
+  const endDraft = () => { draftRef.current = null; clearRuleDraft(); };
+
+  useEffect(() => {
+    if (!restored) return;
+    const live = rules.find((r) => r.id === restored.id);
+    if (!live || (live.edited_at ?? '') < restored.at) persistDraft(restored);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A newer version of the open rule arrived from another device.
+  const liveDraft = open && draftRef.current ? rules.find((r) => r.id === draftRef.current.id) : null;
+  useEffect(() => {
+    const d = draftRef.current;
+    if (!d || !liveDraft || !(liveDraft.edited_at > d.at)) return;
+    draftRef.current = { ...d, title: liveDraft.title, body: liveDraft.body, at: liveDraft.edited_at };
+    setTitle(liveDraft.title);
+    setBody(liveDraft.body);
+    setEditorRev((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveDraft?.edited_at]);
+
+  const openNew = () => { setReading(null); setMenuOpen(false); beginDraft(null); setOpen('new'); };
   const openFull = (id) => { setMenuOpen(false); setEditingName(false); setReading(id); };
-  const editRule = (r) => { setMenuOpen(false); setEditingName(false); setReading(null); setTitle(r.title ?? ''); setBody(r.body ?? ''); setOpen(r.id); };
+  const editRule = (r) => { setMenuOpen(false); setEditingName(false); setReading(null); beginDraft(r); setOpen(r.id); };
   const backToList = () => { setOpen(null); setReading(null); setMenuOpen(false); setEditingName(false); };
 
   const addGroup = () => {
@@ -326,16 +383,21 @@ export default function RulesSection({ rootOnBack }) {
     setEditingName(false);
   };
 
-  const saveNew = () => {
-    const ti = title.trim(); const bo = body.trim();
-    if (!ti && !bo) { backToList(); return; }
-    addRule(ti, bo);
+  const cancelEdit = () => {
+    const d = draftRef.current;
+    if (d && rules.some((r) => r.id === d.id)) {
+      if (!d.orig) removeRule(d.id);
+      else if (d.title !== d.orig.title || d.body !== d.orig.body) {
+        upsertRule({ id: d.id, ...d.orig, edited_at: new Date().toISOString() });
+      }
+    }
+    endDraft();
     backToList();
   };
-  const saveEdit = () => {
-    const ti = title.trim(); const bo = body.trim();
-    if (!ti && !bo) return;
-    updateRule(currentRule.id, { title: ti, body: bo });
+  // Every edit is already saved; an emptied rule counts as cancelled.
+  const finishEdit = () => {
+    if (draftRef.current && !hasText(draftRef.current)) { cancelEdit(); return; }
+    endDraft();
     backToList();
   };
 
@@ -350,10 +412,10 @@ export default function RulesSection({ rootOnBack }) {
   let pageTitle, onBack, headerRight = null;
   if (open === 'new') {
     pageTitle = t('reglas.new');
-    onBack = backToList;
+    onBack = finishEdit;
   } else if (currentRule) {
     pageTitle = <span className="sub-title-deck rule-title-plain">{currentRule.title || t('reglas.title')}</span>;
-    onBack = backToList;
+    onBack = finishEdit;
   } else if (readingRule) {
     onBack = backToList;
     pageTitle = editingName ? (
@@ -413,7 +475,6 @@ export default function RulesSection({ rootOnBack }) {
   // ── Body ─────────────────────────────────────────────────────
   let content;
   if (isEditing) {
-    const submit = open === 'new' ? saveNew : saveEdit;
     content = (
       <div className="cards-panel">
         <label className="cards-field-label">{t('reglas.titleLabel')}</label>
@@ -422,20 +483,20 @@ export default function RulesSection({ rootOnBack }) {
           value={title}
           autoFocus
           placeholder={t('reglas.titlePlaceholder')}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => editDraft({ title: e.target.value })}
           maxLength={80}
         />
         <label className="cards-field-label">{t('reglas.bodyLabel')}</label>
         <RichEditor
-          editKey={open === 'new' ? 'new' : currentRule.id}
+          editKey={`${open}:${editorRev}`}
           initialValue={body}
-          onChange={setBody}
-          onSubmit={submit}
+          onChange={(v) => editDraft({ body: v })}
+          onSubmit={finishEdit}
           placeholder={t('reglas.bodyPlaceholder')}
         />
         <div className="cards-panel-actions">
-          <button className="cards-secondary-btn" onClick={backToList}>{t('cards.cancel')}</button>
-          <button className="cards-primary-btn" onClick={submit} disabled={!title.trim() && !body.trim()}>
+          <button className="cards-secondary-btn" onClick={cancelEdit}>{t('cards.cancel')}</button>
+          <button className="cards-primary-btn" onClick={finishEdit} disabled={!title.trim() && !body.trim()}>
             {t('cards.save')}
           </button>
         </div>
