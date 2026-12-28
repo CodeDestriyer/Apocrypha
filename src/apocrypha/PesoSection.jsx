@@ -80,7 +80,7 @@ export default function PesoSection({ rootOnBack }) {
 
   // Shown week (Mon→Sun): one representative weight per day (the last
   // measurement that day), each day's delta vs. the previous logged
-  // measurement, and the week total (first vs. last weigh-in of the week).
+  // measurement, and the week total.
   const week = useMemo(() => {
     // Last measurement of each date, and dates in ascending order.
     const asc = [...log].sort((a, b) =>
@@ -114,9 +114,10 @@ export default function PesoSection({ rootOnBack }) {
       });
     }
     const logged = days.filter((d) => d.weight != null);
-    // Positive = lost. One weigh-in → 0, none → null ("—").
+    // Positive = lost. Measured from the last weight before this week, so it
+    // equals the sum of the day deltas. No weigh-ins → null ("—").
     const total = logged.length
-      ? logged[0].weight - logged[logged.length - 1].weight
+      ? (prevWeight(days[0].iso) ?? logged[0].weight) - logged[logged.length - 1].weight
       : null;
     return { days, total, count: logged.length };
   }, [log, weekOffset]);
