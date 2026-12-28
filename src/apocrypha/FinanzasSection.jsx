@@ -6,7 +6,7 @@ import { isAdmin } from '../varkanis/admin.js';
 import { fmtEur, parseAmount, newId } from './money.js';
 import SwipePages from './SwipePages.jsx';
 import useGastos from './useGastos.jsx';
-import { loadBankLinks, bankAction, bankAccounts, linkedAmount, applyBankBalances } from './bank.js';
+import { bankMarks, loadBankLinks, bankAction, bankAccounts, linkedAmount, applyBankBalances } from './bank.js';
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
 
@@ -25,27 +25,15 @@ const needsRenewal = (l) => {
   return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS || !(l.accounts || []).length;
 };
 
-// Bank's own site icon for the usual banks; Enable Banking's logo otherwise.
-const BANK_SITES = {
-  revolut: 'revolut.com', bbva: 'bbva.es', santander: 'bancosantander.es', caixabank: 'caixabank.es',
-  sabadell: 'bancsabadell.com', bankinter: 'bankinter.com', ing: 'ing.es', n26: 'n26.com',
-  openbank: 'openbank.es', unicaja: 'unicajabanco.es', abanca: 'abanca.com', kutxabank: 'kutxabank.es',
-  wise: 'wise.com', 'imaginbank': 'imagin.com',
-};
-const bankIcon = (bank, logo) => {
-  const key = (bank || '').toLowerCase().split(/[\s(]/)[0];
-  const site = BANK_SITES[key];
-  return site ? `https://www.google.com/s2/favicons?domain=${site}&sz=64` : logo;
-};
-
 // Logos of the banks an account's balance comes from; ⟳ until a logo is known.
-function BankMarks({ keys, accounts }) {
+function BankMarks({ keys }) {
   const [broken, setBroken] = useState({});
   const banks = new Map();
-  for (const a of accounts) if (keys.includes(a.key)) banks.set(a.bank, bankIcon(a.bank, a.logo));
+  const marks = bankMarks();
+  for (const k of keys) if (marks[k]) banks.set(marks[k].bank, marks[k].icon);
   if (!banks.size) return <span className="finanza-linked" aria-hidden="true">⟳</span>;
   return [...banks].map(([bank, logo]) => (logo && !broken[bank]
-    ? <img key={bank} className="finanza-bank-logo" src={logo} alt={bank} title={bank}
+    ? <img key={bank} className="finanza-bank-logo" decoding="sync" src={logo} alt={bank} title={bank}
         onError={() => setBroken((b) => ({ ...b, [bank]: true }))} />
     : <span key={bank} className="finanza-linked" title={bank} aria-hidden="true">⟳</span>));
 }
@@ -266,7 +254,7 @@ function useCuentas(active) {
           <li key={f.id} className={`finanza-card${menuId === f.id ? ' menu-open' : ''}`}>
             <span className="finanza-name">
               {f.name}
-              {Array.isArray(f.bank) && f.bank.length > 0 && <BankMarks keys={f.bank} accounts={accounts} />}
+              {Array.isArray(f.bank) && f.bank.length > 0 && <BankMarks keys={f.bank} />}
             </span>
             <span className="finanza-amount">{fmtEur(f.amount)}</span>
             <div className="finanza-gear" ref={menuId === f.id ? menuRef : null}>
