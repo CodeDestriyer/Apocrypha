@@ -106,7 +106,7 @@ export default function useGastos(active) {
         {items.map((x) => (
           <li key={x.id} className={`finanza-card${menuId === x.id ? ' menu-open' : ''}`}>
             <span className="finanza-name">{x.name}</span>
-            <span className="finanza-amount">{fmtEur(x.amount)}</span>
+            <span className="finanza-amount">{fmtEur(-x.amount)}</span>
             <div className="finanza-gear" ref={menuId === x.id ? menuRef : null}>
               <button
                 className="cards-gear-btn cards-gear-btn--sm"
