@@ -66,6 +66,29 @@ export function WeightSpark({ log, className = '' }) {
   );
 }
 
+// Mean weight over the 7 calendar days ending at each weigh-in (last one per
+// day). A gap of a week or more starts a new segment: nothing to average there.
+export function weeklyTrend(log) {
+  const days = new Map();
+  for (const e of (Array.isArray(log) ? log : [])) {
+    const weight = Number(e.weight), t = Date.parse(e.date || String(e.created_at || '').slice(0, 10));
+    if (!Number.isFinite(weight) || !Number.isFinite(t)) continue;
+    const ct = Date.parse(e.created_at || '') || 0;
+    const cur = days.get(t);
+    if (!cur || ct >= cur.ct) days.set(t, { t, w: weight, ct });
+  }
+  const arr = [...days.values()].sort((a, b) => a.t - b.t);
+  const segments = [];
+  let from = 0, sum = 0;
+  arr.forEach((d, i) => {
+    sum += d.w;
+    while (d.t - arr[from].t >= 7 * DAY) sum -= arr[from++].w;
+    if (!i || d.t - arr[i - 1].t >= 7 * DAY) segments.push([]);
+    segments[segments.length - 1].push({ t: d.t, v: sum / (i - from + 1) });
+  });
+  return segments;
+}
+
 // Full weight chart — clean line with kg / date axes and a "today" dot.
 // Interactive (default): wheel / pinch zoom the time axis, drag to pan,
 // double-click / ⟲ to reset. Data is anchored to the LEFT wall with empty
@@ -90,6 +113,10 @@ export function WeightGraph({ log, goal, interactive = true, compact = false, on
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const pickMode = (m) => { setMode(m); setMenuOpen(false); try { localStorage.setItem('peso.chartMode', m); } catch {} };
+  const [avg, setAvg] = useState(() => {
+    try { return localStorage.getItem('peso.chartAvg') !== '0'; } catch { return true; }
+  });
+  const toggleAvg = () => { setAvg(!avg); setMenuOpen(false); try { localStorage.setItem('peso.chartAvg', avg ? '0' : '1'); } catch {} };
   // Trend-line tool (like a trading terminal): 'pan' = normal, 'draw' = drag to
   // lay a straight line. Lines are stored in DATA coordinates ({t, v}) so they
   // stay anchored while you pan/zoom and show in both line and candle views.
@@ -340,6 +367,10 @@ export function WeightGraph({ log, goal, interactive = true, compact = false, on
     const coords = pts.map((p) => ({ x: X(p.t), y: Y(p.w), t: p.t }));
     const line = coords.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
     const last = coords[coords.length - 1];
+    const showAvg = avg && !compact;
+    const avgPath = showAvg
+      ? weeklyTrend(log).map((seg) => seg.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ')).join(' ')
+      : '';
     const lastVisible = last.t >= t0 && last.t <= t1;
 
     const span = yHi - yLo;
@@ -436,10 +467,11 @@ export function WeightGraph({ log, goal, interactive = true, compact = false, on
             ))
           ) : (
             <>
-              <path className="pchart-line" d={line} />
+              <path className={`pchart-line${showAvg ? ' pchart-line--faint' : ''}`} d={line} />
               {lastVisible && <circle className="pchart-dot" cx={last.x} cy={last.y} r={compact ? 2.6 : 3.5} />}
             </>
           )}
+          {showAvg && <path className="pchart-avg" d={avgPath} />}
           {/* User-drawn straight trend lines (data-anchored, shown in both views). */}
           {!compact && lines.map((ln, i) => (
             <line key={`ln${i}`} className="pchart-trend" x1={X(ln.a.t)} y1={Y(ln.a.v)} x2={X(ln.b.t)} y2={Y(ln.b.v)} />
@@ -496,6 +528,7 @@ export function WeightGraph({ log, goal, interactive = true, compact = false, on
                   <button className={`pchart-menu-item${mode === 'line' ? ' is-active' : ''}`} onClick={() => pickMode('line')}>{tr('weight.chartLine')}</button>
                   <button className={`pchart-menu-item${mode === 'candle' ? ' is-active' : ''}`} onClick={() => pickMode('candle')}>{tr('weight.chartCandle')}</button>
                   <div className="pchart-menu-sep" />
+                  <button className={`pchart-menu-item${avg ? ' is-active' : ''}`} onClick={toggleAvg} aria-pressed={avg}>{tr('weight.avg')}</button>
                   <button className={`pchart-menu-item${tool === 'draw' ? ' is-active' : ''}`} onClick={toggleDraw}>{tr('weight.drawLine')}</button>
                   {lines.length > 0 && (
                     <button className="pchart-menu-item" onClick={clearLines}>{tr('weight.clearLines')}</button>

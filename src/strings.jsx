@@ -180,6 +180,7 @@ const DICT = {
   'weight.chartView': 'Vista',
   'weight.chartLine': 'Línea',
   'weight.chartCandle': 'Velas',
+  'weight.avg': 'Media 7 días',
   'weight.drawLine': 'Dibujar línea',
   'weight.clearLines': 'Borrar líneas',
   'habits.title': 'Ascesis',
