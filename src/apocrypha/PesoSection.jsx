@@ -192,13 +192,17 @@ export default function PesoSection({ rootOnBack }) {
   const setLog = (updater) =>
     update((curr) => ({ weight_log: updater(Array.isArray(curr.weight_log) ? curr.weight_log : []) }));
 
+  const openAdd = () => { setDraft(rulerStart); setEntryDate(todayISO()); setAdding(true); };
+  // A null draft also disables "save" while the ruler slides out.
+  const closeAdd = () => { setAdding(false); setDraft(null); };
+
   const submit = () => {
     const weight = parseWeight(draft);
     if (weight == null) return;
     const date = entryDate || todayISO();
     const entry = { id: newId(), weight, date, created_at: new Date().toISOString() };
     setLog((l) => [entry, ...l]);
-    // Keep draft & the chosen date so backfilling a run of past days stays quick.
+    closeAdd();
   };
   const remove = (id) => setLog((l) => l.filter((e) => e.id !== id));
 
@@ -310,7 +314,7 @@ export default function PesoSection({ rootOnBack }) {
         <button className="cards-primary-btn peso-save" onClick={submit} disabled={parseWeight(draft) == null}>
           {t('body.save')}
         </button>
-        <button className="peso-add-close" onClick={() => { setAdding(false); setDraft(null); }} aria-label={t('cards.close')}>×</button>
+        <button className="peso-add-close" onClick={closeAdd} aria-label={t('cards.close')}>×</button>
       </div>
     </div>
   );
@@ -402,7 +406,7 @@ export default function PesoSection({ rootOnBack }) {
                 <button
                   className="peso-anadir-btn peso-anadir-btn--square"
                   style={sqSize ? { width: sqSize, height: sqSize, flexBasis: sqSize } : undefined}
-                  onClick={() => { setDraft(rulerStart); setAdding(true); }}
+                  onClick={openAdd}
                   aria-label={t('weight.add')}
                   aria-expanded={adding}
                 >
@@ -423,7 +427,7 @@ export default function PesoSection({ rootOnBack }) {
         ) : (
           <button
             className="peso-anadir-btn peso-anadir-btn--wide"
-            onClick={() => { setDraft(rulerStart); setAdding(true); }}
+            onClick={openAdd}
             aria-label={t('weight.add')}
           >
             <span className="peso-anadir-plus">+</span>
