@@ -200,6 +200,7 @@ const DICT = {
   'habits.reset': 'Reiniciar',
   'habits.resetConfirm': '¿Reiniciar el contador? Perderás el tiempo acumulado.',
   'habits.delete': 'Eliminar',
+  'habits.deleteConfirm': '¿Eliminar esta ascesis? Se perderá todo su historial.',
   'habits.notePlaceholder': 'Nota…',
   'habits.addPrecedent': 'Crear precedente',
   'habits.precedents': 'Precedentes',

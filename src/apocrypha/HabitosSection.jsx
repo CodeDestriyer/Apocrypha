@@ -181,7 +181,12 @@ export default function HabitosSection({ rootOnBack }) {
     if (!window.confirm(t('habits.resetConfirm'))) return;
     setHabits((h) => h.map((x) => (x.id === id ? { ...x, since: new Date().toISOString() } : x)));
   };
-  const remove = (id) => { setMenuId(null); setEditId(null); update((curr) => habitPatch(curr, id, null)); };
+  const remove = (id) => {
+    setMenuId(null);
+    if (!window.confirm(t('habits.deleteConfirm'))) return;
+    setEditId(null);
+    update((curr) => habitPatch(curr, id, null));
+  };
 
   const startEdit = (hb) => {
     setMenuId(null);
@@ -194,7 +199,7 @@ export default function HabitosSection({ rootOnBack }) {
   };
   const saveEdit = () => {
     const name = editText.trim();
-    if (!name) { remove(editId); return; }
+    if (!name) return;
     const taskType = editType === 'tareas' ? { taskType: editTaskType } : {};
     update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, timer: editTimer, note: editNote.trim() }));
     setEditId(null);
