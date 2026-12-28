@@ -7,6 +7,7 @@ import { isAdmin, loadCourseAdmin, saveDraft, publishCourse, uploadMedia } from 
 import { resolveMediaLink } from './gifLink.js';
 import { INKS } from './coursePalette.js';
 import { EDITABLE_TESTS, originalTexts, currentOverrides, saveTestTexts } from './tests/texts.js';
+import { readDraft, writeDraft, clearDraft } from '../drafts.js';
 import './panel.css';
 
 const TYPES = ['big', 'text', 'stat', 'poll', 'reveal', 'task', 'quote', 'list', 'media'];
@@ -87,6 +88,7 @@ function CourseEditor({ course, onBack }) {
   const [preview, setPreview] = useState(false);
   const [open, setOpenRaw] = useState(() => readOpen(course.id)); // expanded chapter indices
   const loaded = useRef(false);
+  const flush = useRef(() => {});
 
   const setOpen = (fn) => setOpenRaw((prev) => {
     const next = fn(new Set(prev));
@@ -107,11 +109,28 @@ function CourseEditor({ course, onBack }) {
     if (!content) return undefined;
     if (!loaded.current) { loaded.current = true; return undefined; }
     setStatus('saving');
-    const id = setTimeout(() => {
-      saveDraft(course.id, content).then(() => setStatus('saved')).catch(() => setStatus('error'));
-    }, 700);
+    const save = () => {
+      clearTimeout(id);
+      flush.current = () => {};
+      return saveDraft(course.id, content).then(() => setStatus('saved')).catch(() => setStatus('error'));
+    };
+    const id = setTimeout(save, 700);
+    flush.current = save;
     return () => clearTimeout(id);
   }, [content, course.id]);
+
+  // Leaving within those 700ms must not drop the last edit.
+  useEffect(() => {
+    const f = () => flush.current();
+    const vis = () => { if (document.visibilityState === 'hidden') f(); };
+    window.addEventListener('pagehide', f);
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      window.removeEventListener('pagehide', f);
+      document.removeEventListener('visibilitychange', vis);
+      f();
+    };
+  }, []);
 
   if (!content) return <main className="landing-main pn">{status === 'error' && <p className="pn-err">{t('panel.error')}</p>}</main>;
 
@@ -535,13 +554,24 @@ function labelFor(path, t) {
 function TestEditor({ test, onBack }) {
   const { t } = useStrings();
   const orig = originalTexts(test.id);
-  const [values, setValues] = useState(() => ({ ...orig, ...currentOverrides(test.id) }));
+  const draftKey = `pn-test:${test.id}`; // unpublished edits, per device
+  const [values, setValues] = useState(() => {
+    const base = { ...orig, ...currentOverrides(test.id) };
+    const cut = Object.entries(readDraft(draftKey) ?? {}).filter(([p]) => p in orig);
+    return { ...base, ...Object.fromEntries(cut) };
+  });
   const [status, setStatus] = useState('');
   const [query, setQuery] = useState('');
 
   const overrides = Object.fromEntries(Object.entries(values).filter(([p, v]) => v !== orig[p]));
   const saved = currentOverrides(test.id);
   const dirty = JSON.stringify(overrides) !== JSON.stringify(saved);
+
+  useEffect(() => {
+    const edits = Object.entries(values).filter(([p, v]) => v !== (saved[p] ?? orig[p]));
+    if (edits.length) writeDraft(draftKey, Object.fromEntries(edits));
+    else clearDraft(draftKey);
+  }, [values, saved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     setStatus('saving');

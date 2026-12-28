@@ -43,5 +43,9 @@ which constrains how a section looks or behaves:
 - `RichEditor.jsx` — the WYSIWYG editor for that format. Its toolbar labels live
   under `fmt.*` in strings.jsx; each section owns its own label namespace otherwise.
 
+`../drafts.js` keeps unsaved input in localStorage so closing the tab loses
+nothing: `useAutosavedItem` (Reglas, Conocimiento — saved as you type) and
+`useStoredState` (forms that still need an explicit save).
+
 Shared infrastructure (auth, profile, UI strings) lives one level up in `../` and is
 used by both apps.

@@ -6,6 +6,7 @@ import {
   TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, typeOf, TaskShape,
   todayISO, shiftISO, taskDay, isRestDay,
 } from './taskTypes.jsx';
+import { useStoredState } from '../drafts.js';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -34,8 +35,8 @@ export default function TareasSection({ rootOnBack }) {
     update((curr) => ({ tasks: updater(Array.isArray(curr.tasks) ? curr.tasks : []) }));
 
   const [day, setDay] = useState(todayISO());
-  const [draft, setDraft] = useState('');
-  const [draftType, setDraftType] = useState(DEFAULT_TYPE);
+  const [draft, setDraft] = useStoredState(`lr:taskDraft:${profile.id}`, '');
+  const [draftType, setDraftType] = useStoredState(`lr:taskDraftType:${profile.id}`, DEFAULT_TYPE);
   const [menuId, setMenuId] = useState(null);   // task with its gear menu open
   const [editId, setEditId] = useState(null);   // task being edited
   const [editText, setEditText] = useState('');

@@ -3,6 +3,7 @@ import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import { uploadCardImage, deleteCardImage, logCardReview } from '../supabase.js';
 import SubPage from './SubPage.jsx';
+import { readDraft, writeDraft, clearDraft } from '../drafts.js';
 import TagInput from './tags.jsx';
 import CardsGrowth from './CardsGrowth.jsx';
 import CardsRetention from './CardsRetention.jsx';
@@ -72,8 +73,7 @@ const deckTagsOf = (deck) => {
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
 
-// Module-level cache so the in-progress deck/study screen and the unsaved
-// add-card draft survive when the user switches to another sidebar tab and
+// Module-level cache so the in-progress deck/study screen survives when the user switches to another sidebar tab and
 // comes back (which unmounts/remounts CardsSection). Persisted to
 // sessionStorage so it also survives full page reloads (e.g. the SW
 // controllerchange reload that fires on tab refocus after a deploy).
@@ -92,13 +92,14 @@ const _nav = {
   studyTag: _ssInit.nav?.studyTag ?? null,
   growth: _ssInit.nav?.growth ?? false,
 };
-const _drafts = new Map(Object.entries(_ssInit.drafts ?? {}));
+// Unsaved new card per deck / card edit per card: localStorage, so they outlive the tab.
+const newCardKey = (deckId) => `lr:cardDraft:${deckId}`;
+const cardEditKey = (cardId) => `lr:cardEdit:${cardId}`;
 const _study = new Map(Object.entries(_ssInit.study ?? {}));
 const _saveSS = () => {
   try {
     sessionStorage.setItem(_SS_KEY, JSON.stringify({
       nav: _nav,
-      drafts: Object.fromEntries(_drafts),
       study: Object.fromEntries(_study),
     }));
   } catch {}
@@ -665,7 +666,7 @@ function DeckList({ decks, allDeckTags = [], allWords = [], onOpen, onAdd, onStu
 
 function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, onAddCard, onRemoveCard, onEditCard, t }) {
   const _draftDefault = { front: '', back: '', note: '', tags: [], image: null, synonyms: [], adding: false, noteOpen: false, tagsOpen: false, imageOpen: false, synsOpen: false };
-  const draft = _drafts.get(deck.id) ?? _draftDefault;
+  const draft = readDraft(newCardKey(deck.id)) ?? _draftDefault;
   const [front, _setFront] = useState(draft.front);
   const [back, _setBack] = useState(draft.back);
   const [note, _setNote] = useState(draft.note);
@@ -678,9 +679,8 @@ function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, 
   const [synsOpen, _setSynsOpen] = useState(draft.synsOpen ?? false);
   const [adding, _setAdding] = useState(draft.adding);
   const persist = (patch) => {
-    const cur = _drafts.get(deck.id) ?? _draftDefault;
-    _drafts.set(deck.id, { ...cur, ...patch });
-    _saveSS();
+    const cur = readDraft(newCardKey(deck.id)) ?? _draftDefault;
+    writeDraft(newCardKey(deck.id), { ...cur, ...patch });
   };
   const setFront = (v) => { persist({ front: v }); _setFront(v); };
   const setBack = (v) => { persist({ back: v }); _setBack(v); };
@@ -711,8 +711,7 @@ function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, 
     setAdding(false);
     setFront(''); setBack(''); setNote(''); setTags([]); setImage(null); setSynonyms([]);
     setNoteOpen(false); setTagsOpen(false); setImageOpen(false); setSynsOpen(false);
-    _drafts.delete(deck.id);
-    _saveSS();
+    clearDraft(newCardKey(deck.id));
   };
   // Cancel: an image uploaded during this draft was never attached to a card,
   // so delete it from the bucket before discarding the draft.
@@ -993,18 +992,23 @@ function DeckView({ deck, allDeckTags = [], allWords = [], onStudy, onStudyTag, 
 }
 
 function CardRow({ card, allTags = [], allWords = [], deckName = null, badge = null, onTagClick, onRemove, onUpdate, t }) {
-  const [editing, setEditing] = useState(false);
+  const [cut] = useState(() => readDraft(cardEditKey(card.id))); // edit the tab was closed on
+  const [editing, setEditing] = useState(!!cut);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [front, setFront] = useState(card.front);
-  const [back, setBack] = useState(card.back);
-  const [note, setNote] = useState(card.note ?? '');
-  const [tags, setTags] = useState(card.tags ?? []);
-  const [image, setImage] = useState(card.backImage ?? null);
-  const [synonyms, setSynonyms] = useState(card.synonyms ?? []);
-  const [noteOpen, setNoteOpen] = useState(!!card.note);
-  const [tagsOpen, setTagsOpen] = useState((card.tags?.length ?? 0) > 0);
-  const [imageOpen, setImageOpen] = useState(!!card.backImage);
-  const [synsOpen, setSynsOpen] = useState((card.synonyms?.length ?? 0) > 0);
+  const [front, setFront] = useState(cut?.front ?? card.front);
+  const [back, setBack] = useState(cut?.back ?? card.back);
+  const [note, setNote] = useState(cut?.note ?? card.note ?? '');
+  const [tags, setTags] = useState(cut?.tags ?? card.tags ?? []);
+  const [image, setImage] = useState(cut ? cut.image : card.backImage ?? null);
+  const [synonyms, setSynonyms] = useState(cut?.synonyms ?? card.synonyms ?? []);
+  const [noteOpen, setNoteOpen] = useState(!!note);
+  const [tagsOpen, setTagsOpen] = useState(tags.length > 0);
+  const [imageOpen, setImageOpen] = useState(!!image);
+  const [synsOpen, setSynsOpen] = useState(synonyms.length > 0);
+  useEffect(() => {
+    if (editing) writeDraft(cardEditKey(card.id), { front, back, note, tags, image, synonyms });
+  }, [editing, card.id, front, back, note, tags, image, synonyms]);
+  const closeEdit = () => { clearDraft(cardEditKey(card.id)); setEditing(false); };
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -1027,13 +1031,13 @@ function CardRow({ card, allTags = [], allWords = [], deckName = null, badge = n
     // Image changed → the previously saved one is now orphaned; drop it.
     if (card.backImage && card.backImage !== image) deleteCardImage(card.backImage);
     onUpdate({ front: front.trim(), back: back.trim(), note: note.trim() || null, tags, backImage: image || null, synonyms });
-    setEditing(false);
+    closeEdit();
   };
   // Cancel: an image freshly uploaded during this edit (not the card's saved
   // one) never got attached, so remove it from storage.
   const cancelEdit = () => {
     if (image && image !== card.backImage) deleteCardImage(image);
-    setEditing(false);
+    closeEdit();
   };
 
   if (editing) {

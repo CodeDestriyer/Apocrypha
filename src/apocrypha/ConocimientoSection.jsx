@@ -6,13 +6,11 @@ import SubPage from './SubPage.jsx';
 import RichEditor from './RichEditor.jsx';
 import TagInput, { normTag } from './tags.jsx';
 import { renderBody } from './richText.jsx';
-
-const newId = () =>
-  (typeof crypto !== 'undefined' && crypto.randomUUID)
-    ? crypto.randomUUID()
-    : String(Date.now()) + Math.random().toString(36).slice(2, 8);
+import { useAutosavedItem } from '../drafts.js';
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
+
+const BLANK = { title: '', body: '', tags: [] };
 
 const noteTags = (n) => (Array.isArray(n.tags) ? n.tags : []);
 
@@ -190,17 +188,22 @@ export default function ConocimientoSection({ rootOnBack }) {
   const setNotes = (updater) =>
     update((curr) => ({ notes: updater(curr.notes ?? []) }));
 
-  const addNote = (patch) =>
-    setNotes((r) => [{ id: newId(), ...patch, created_at: new Date().toISOString() }, ...r]);
   const removeNote = (id) => setNotes((r) => r.filter((x) => x.id !== id));
   const updateNote = (id, patch) =>
     setNotes((r) => r.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
-  const [open, setOpen] = useState(null);          // null (list) | 'new' | noteId (editing)
+  const upsertNote = (note) =>
+    setNotes((r) => (r.some((x) => x.id === note.id)
+      ? r.map((x) => (x.id === note.id ? { ...x, ...note } : x))
+      : [note, ...r]));
+
+  // An edit cut short (tab closed, section left) reopens where it stopped.
+  const draft = useAutosavedItem({
+    storageKey: 'lr:noteDraft', user: profile.id, items: notes, blank: BLANK, upsert: upsertNote, remove: removeNote,
+  });
+  const { title, body, tags } = draft.form;
+  const [open, setOpen] = useState(() => (draft.restored ? (draft.restored.orig ? draft.restored.id : 'new') : null)); // null (list) | 'new' | noteId (editing)
   const [reading, setReading] = useState(null);    // null | noteId (isolated full-page read)
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [tags, setTags] = useState([]);
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -284,16 +287,15 @@ export default function ConocimientoSection({ rootOnBack }) {
 
   const openNew = () => {
     setReading(null); setMenuOpen(false);
-    setTitle(''); setBody('');
     // A new note starts inside the current filter: written while looking at
     // #dinero, it is about #dinero.
-    setTags(activeTag != null ? [activeTag] : []);
+    draft.begin(null, { tags: activeTag != null ? [activeTag] : [] });
     setOpen('new');
   };
   const openFull = (id) => { setMenuOpen(false); setEditingName(false); setReading(id); };
   const editNote = (r) => {
     setMenuOpen(false); setEditingName(false); setReading(null);
-    setTitle(r.title ?? ''); setBody(r.body ?? ''); setTags(noteTags(r));
+    draft.begin(r);
     setOpen(r.id);
   };
   const backToList = () => { setOpen(null); setReading(null); setMenuOpen(false); setEditingName(false); };
@@ -315,18 +317,8 @@ export default function ConocimientoSection({ rootOnBack }) {
     setEditingName(false);
   };
 
-  const saveNew = () => {
-    const ti = title.trim(); const bo = body.trim();
-    if (!ti && !bo) { backToList(); return; }
-    addNote({ title: ti, body: bo, tags });
-    backToList();
-  };
-  const saveEdit = () => {
-    const ti = title.trim(); const bo = body.trim();
-    if (!ti && !bo) return;
-    updateNote(currentNote.id, { title: ti, body: bo, tags });
-    backToList();
-  };
+  const cancelEdit = () => { draft.cancel(); backToList(); };
+  const finishEdit = () => { draft.finish(); backToList(); };
 
   // ── Header (title / back / gear) ─────────────────────────────
   let pageTitle, onBack, headerRight = null;
@@ -341,10 +333,10 @@ export default function ConocimientoSection({ rootOnBack }) {
     onBack = () => setStudying(null);
   } else if (open === 'new') {
     pageTitle = t('conocimiento.new');
-    onBack = backToList;
+    onBack = finishEdit;
   } else if (currentNote) {
     pageTitle = <span className="sub-title-deck rule-title-plain">{currentNote.title || t('conocimiento.title')}</span>;
-    onBack = backToList;
+    onBack = finishEdit;
   } else if (readingNote) {
     onBack = backToList;
     pageTitle = editingName ? (
@@ -391,7 +383,6 @@ export default function ConocimientoSection({ rootOnBack }) {
   if (studying) {
     content = studyNotes.length > 0 && <NotaRepaso notes={studyNotes} t={t} />;
   } else if (isEditing) {
-    const submit = open === 'new' ? saveNew : saveEdit;
     content = (
       <div className={`cards-panel ${open === 'new' ? 'nota-editor-in' : ''}`}>
         <label className="cards-field-label">{t('conocimiento.titleLabel')}</label>
@@ -400,28 +391,28 @@ export default function ConocimientoSection({ rootOnBack }) {
           value={title}
           autoFocus
           placeholder={t('conocimiento.titlePlaceholder')}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => draft.edit({ title: e.target.value })}
           maxLength={80}
         />
         <label className="cards-field-label">{t('conocimiento.tagsLabel')}</label>
         <TagInput
           tags={tags}
-          onChange={setTags}
+          onChange={(v) => draft.edit({ tags: v })}
           suggestions={allTags}
           placeholder={t('conocimiento.tagsPlaceholder')}
           t={t}
         />
         <label className="cards-field-label">{t('conocimiento.bodyLabel')}</label>
         <RichEditor
-          editKey={open === 'new' ? 'new' : currentNote.id}
+          editKey={`${open}:${draft.rev}`}
           initialValue={body}
-          onChange={setBody}
-          onSubmit={submit}
+          onChange={(v) => draft.edit({ body: v })}
+          onSubmit={finishEdit}
           placeholder={t('conocimiento.bodyPlaceholder')}
         />
         <div className="cards-panel-actions">
-          <button className="cards-secondary-btn" onClick={backToList}>{t('cards.cancel')}</button>
-          <button className="cards-primary-btn" onClick={submit} disabled={!title.trim() && !body.trim()}>
+          <button className="cards-secondary-btn" onClick={cancelEdit}>{t('cards.cancel')}</button>
+          <button className="cards-primary-btn" onClick={finishEdit} disabled={!title.trim() && !body.trim()}>
             {t('cards.save')}
           </button>
         </div>

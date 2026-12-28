@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStrings } from '../strings.jsx';
+import { useProfile } from '../ProfileContext.jsx';
+import { useStoredState } from '../drafts.js';
 import { occursOn, COLORS, colorOf } from './calendarRecur.js';
 import {
   listEvents, saveEvent, deleteEvent,
@@ -127,7 +129,9 @@ export default function CalendarioSection({ rootOnBack }) {
   const [dir, setDir] = useState(0); // last paging direction, drives the slide-in
   const scrollTop = useRef(null);    // time-grid scroll, kept across paging
   const [events, setEvents] = useState([]);
-  const [draft, setDraft] = useState(null); // event being created/edited
+  const { profile } = useProfile();
+  // Event being created/edited; `touched` once something in the form changed.
+  const [draft, setDraft] = useStoredState(`lr:eventDraft:${profile.id}`, null, (ev) => ev.touched);
   // Seeded synchronously so the bell shows even if the SW lookup stalls.
   const [push, setPush] = useState(pushInitial);
 
@@ -165,7 +169,7 @@ export default function CalendarioSection({ rootOnBack }) {
     try {
       const row = await saveEvent(ev);
       setEvents((list) => ev.id ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row]);
-    } catch { /* keep the grid as it was */ }
+    } catch { setDraft((cur) => cur ?? ev); } // not saved: hand the form back
     if (asking) setPush(await asking);
   };
   const remove = async (ev) => {
@@ -275,6 +279,7 @@ export default function CalendarioSection({ rootOnBack }) {
       {draft && (
         <EventDialog
           draft={draft}
+          onChange={setDraft}
           onClose={() => setDraft(null)}
           onSave={save}
           onDelete={remove}
@@ -510,11 +515,10 @@ function YearView({ year, now, eventsOn, onDay, onMonth }) {
   );
 }
 
-function EventDialog({ draft, onClose, onSave, onDelete }) {
+function EventDialog({ draft: ev, onChange, onClose, onSave, onDelete }) {
   const { t } = useStrings();
-  const [ev, setEv] = useState(draft);
   const [menu, setMenu] = useState(false);
-  const set = (patch) => setEv((cur) => ({ ...cur, ...patch }));
+  const set = (patch) => onChange({ ...ev, ...patch, touched: true });
   const date = fromISO(ev.day);
 
   useEffect(() => {

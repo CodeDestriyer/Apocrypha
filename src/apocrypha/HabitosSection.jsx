@@ -8,6 +8,7 @@ import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape } from './taskTypes.jsx
 import { habitPatch, habitTaskType } from './habitTasks.js';
 import { precedentsOf, sortPrecedents } from './precedents.js';
 import { childDropIndex } from './noteTree.js';
+import { useStoredState } from '../drafts.js';
 
 const newId = () =>
   (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -54,7 +55,9 @@ export default function HabitosSection({ rootOnBack }) {
   const { t } = useStrings();
   const habits = Array.isArray(profile.habits) ? profile.habits : [];
   const pending = Array.isArray(profile.habits_pending) ? profile.habits_pending : [];
-  const [showPending, setShowPending] = useState(false);
+  // Half-filled forms outlive the tab.
+  const formKey = (name) => `lr:habitForm:${profile.id}:${name}`;
+  const [showPending, setShowPending] = useStoredState(formKey('pending'), false);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -62,23 +65,25 @@ export default function HabitosSection({ rootOnBack }) {
     return () => clearInterval(id);
   }, []);
 
-  const [draft, setDraft] = useState('');
-  const [draftType, setDraftType] = useState(null);
-  const [draftTaskType, setDraftTaskType] = useState(DEFAULT_TYPE);
-  const [draftNote, setDraftNote] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [editId, setEditId] = useState(null);
-  const [editText, setEditText] = useState('');
-  const [editType, setEditType] = useState(null);
-  const [editTaskType, setEditTaskType] = useState(DEFAULT_TYPE);
-  const [editTimer, setEditTimer] = useState(true);
-  const [editNote, setEditNote] = useState('');
+  const [draft, setDraft] = useStoredState(formKey('draft'), '');
+  const [draftType, setDraftType] = useStoredState(formKey('draftType'), null);
+  const [draftTaskType, setDraftTaskType] = useStoredState(formKey('draftTaskType'), DEFAULT_TYPE);
+  const [draftNote, setDraftNote] = useStoredState(formKey('draftNote'), '');
+  const [adding, setAdding] = useStoredState(formKey('adding'), false);
+  // The Pendientes screen only comes back along with its open form.
+  useEffect(() => { if (!adding) setShowPending(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [editId, setEditId] = useStoredState(formKey('editId'), null);
+  const [editText, setEditText] = useStoredState(formKey('editText'), '');
+  const [editType, setEditType] = useStoredState(formKey('editType'), null);
+  const [editTaskType, setEditTaskType] = useStoredState(formKey('editTaskType'), DEFAULT_TYPE);
+  const [editTimer, setEditTimer] = useStoredState(formKey('editTimer'), true);
+  const [editNote, setEditNote] = useStoredState(formKey('editNote'), '');
   const [menuId, setMenuId] = useState(null);
-  const [detailId, setDetailId] = useState(null); // habit open in its full-screen detail
-  const [precDate, setPrecDate] = useState(null); // YYYY-MM-DD; null = today
-  const [precReason, setPrecReason] = useState('');
-  const [precPct, setPrecPct] = useState(null); // null until the ruler is touched
-  const [precOpen, setPrecOpen] = useState(false);
+  const [precId, setPrecId] = useStoredState(formKey('precId'), null); // habit the precedente form belongs to
+  const [detailId, setDetailId] = useState(editId ?? precId); // habit open in its full-screen detail
+  const [precDate, setPrecDate] = useStoredState(formKey('precDate'), null); // YYYY-MM-DD; null = today
+  const [precReason, setPrecReason] = useStoredState(formKey('precReason'), '');
+  const [precPct, setPrecPct] = useStoredState(formKey('precPct'), null); // null until the ruler is touched
   const menuRef = useRef(null);
   useEffect(() => {
     if (menuId == null) return;
@@ -197,14 +202,14 @@ export default function HabitosSection({ rootOnBack }) {
   const cancelEdit = () => setEditId(null);
 
   const closePrecedent = () => {
-    setPrecOpen(false);
+    setPrecId(null);
     setPrecDate(null);
     setPrecReason('');
     setPrecPct(null);
   };
 
   // ---- Detail view (click a card) ----------------------------------------
-  const openDetail = (hb) => { setMenuId(null); setEditId(null); closePrecedent(); setDetailId(hb.id); };
+  const openDetail = (hb) => { setMenuId(null); setEditId(null); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
   // A "precedente" marks a day (today by default) as a slip — logged, but the counter keeps running
   // (unlike reset, which zeroes the clock).
@@ -421,7 +426,7 @@ export default function HabitosSection({ rootOnBack }) {
         {editing ? renderEditForm() : (
           <div className="habito-detail">
             {note && <p className="habito-note-view">{note}</p>}
-            {precOpen ? (
+            {precId === detail.id ? (
               <div className="cards-panel habito-precedent-form">
                 <textarea
                   className="cards-field-input habito-precedent-input"
@@ -476,7 +481,7 @@ export default function HabitosSection({ rootOnBack }) {
                 </div>
               </div>
             ) : (
-              <button className="habito-precedent-btn" onClick={() => setPrecOpen(true)}>
+              <button className="habito-precedent-btn" onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
                 {t('habits.addPrecedent')}
               </button>
             )}
