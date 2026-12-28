@@ -19,12 +19,11 @@ const fmtMoney = (n, cur) => {
   } catch { return `${n} ${cur}`; }
 };
 
-const fmtDay = (iso) => {
-  try { return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }); }
-  catch { return ''; }
-};
-
 const RENEW_SOON_MS = 14 * 24 * 3600 * 1000;
+const needsRenewal = (l) => {
+  const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
+  return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS || !(l.accounts || []).length;
+};
 
 // Bank's own site icon for the usual banks; Enable Banking's logo otherwise.
 const BANK_SITES = {
@@ -161,11 +160,6 @@ function useCuentas(active) {
 
   const remove = (id) => { setMenuId(null); setFinances((list) => list.filter((x) => x.id !== id)); };
 
-  const needsRenew = links.some((l) => {
-    const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
-    return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS || !(l.accounts || []).length;
-  });
-
   const actions = (admin || editing == null) && (
     <div className="cards-gear" ref={bankRef}>
       <button className="cards-gear-btn finanzas-bank-gear" onClick={() => setBankOpen((o) => !o)} aria-label="Ajustes">
@@ -173,52 +167,35 @@ function useCuentas(active) {
           <circle cx="12" cy="12" r="3"/>
           <path d={GEAR_PATH}/>
         </svg>
-        {needsRenew && <span className="finanzas-bank-dot" aria-hidden="true" />}
+        {admin && links.some(needsRenewal) && <span className="finanzas-bank-dot" aria-hidden="true" />}
       </button>
       {bankOpen && (
-        <div className={`cards-gear-menu cards-gear-menu--right${admin ? ' finanzas-bank-menu' : ''}`}>
-          {editing == null && (
-            <button className="cards-gear-item" onClick={() => { setBankOpen(false); startAdd(); }}>{t('finanzas.add')}</button>
+        <div className="cards-gear-menu cards-gear-menu--right finanzas-menu">
+          {aspsps ? (
+            <>
+              <select className="cards-gear-item" value={bankPick} onChange={(e) => setBankPick(e.target.value)}>
+                {aspsps.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <button className="cards-gear-item" disabled={!bankPick || busy} onClick={() => connect(bankPick)}>Conectar</button>
+              <button className="cards-gear-item" onClick={() => setAspsps(null)}>{t('cards.cancel')}</button>
+            </>
+          ) : (
+            <>
+              {editing == null && (
+                <button className="cards-gear-item" onClick={() => { setBankOpen(false); startAdd(); }}>{t('finanzas.add')}</button>
+              )}
+              {admin && <button className="cards-gear-item" disabled={busy} onClick={openPicker}>Conectar banco</button>}
+              {admin && links.length > 0 && (
+                <button className="cards-gear-item" disabled={busy} onClick={syncNow}>Actualizar</button>
+              )}
+              {admin && links.filter(needsRenewal).map((l) => (
+                <button key={l.id} className="cards-gear-item cards-gear-item--danger" disabled={busy} title={l.error || undefined} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>
+                  Renovar {l.aspsp_name}
+                </button>
+              ))}
+            </>
           )}
-          {admin && <div className="finanzas-banks">
-            {links.map((l) => {
-              const until = l.valid_until ? new Date(l.valid_until).getTime() : 0;
-              const expired = until <= Date.now() || l.error === 'expired';
-              const soon = !expired && until - Date.now() < RENEW_SOON_MS;
-              const empty = !expired && !(l.accounts || []).length;
-              return (
-                <div key={l.id} className="finanzas-bank">
-                  <span className="finanzas-bank-name">{l.aspsp_name}</span>
-                  <span className={`finanzas-bank-meta${expired || soon || empty ? ' is-warn' : ''}`} title={l.error || undefined}>
-                    {expired ? 'Caducado' : empty ? 'Sin cuentas' : `hasta ${fmtDay(l.valid_until)}`}
-                  </span>
-                  {(expired || soon) && (
-                    <button className="cards-secondary-btn finanzas-bank-btn" disabled={busy} onClick={() => connect(l.aspsp_name, l.aspsp_country)}>Renovar</button>
-                  )}
-                </div>
-              );
-            })}
-
-            {aspsps ? (
-              <div className="finanzas-bank-pick">
-                <select className="cards-field-input" value={bankPick} onChange={(e) => setBankPick(e.target.value)}>
-                  {aspsps.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <div className="cards-panel-actions">
-                  <button className="cards-secondary-btn" onClick={() => setAspsps(null)}>{t('cards.cancel')}</button>
-                  <button className="cards-primary-btn" disabled={!bankPick || busy} onClick={() => connect(bankPick)}>Conectar</button>
-                </div>
-              </div>
-            ) : (
-              <div className="finanzas-bank-actions">
-                <button className="cards-secondary-btn" disabled={busy} onClick={openPicker}>Conectar banco</button>
-                {links.length > 0 && (
-                  <button className="cards-secondary-btn" disabled={busy} onClick={syncNow}>Actualizar</button>
-                )}
-              </div>
-            )}
-            {bankErr && <div className="finanzas-bank-err">{bankErr}</div>}
-          </div>}
+          {bankErr && <div className="finanzas-bank-err">{bankErr}</div>}
         </div>
       )}
     </div>
