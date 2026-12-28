@@ -15,6 +15,14 @@ const fmtDate = (iso) => {
   try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
   catch { return iso; }
 };
+// "14 – 20 dic", or "30 nov – 6 dic" across months. Each date is held together
+// with nbsp, so on a tight header the label can only break after the dash.
+const fmtRange = (from, to) => {
+  const nb = (x) => x.replace(/ /g, '\u00a0');
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? nb(`${Number(from.slice(8))} – ${fmtDate(to)}`)
+    : `${nb(`${fmtDate(from)} –`)} ${nb(fmtDate(to))}`;
+};
 // Plausible human body-weight range (kg). Guards against typos like a missing
 // decimal point (92.9 → 929) that would otherwise blow up the chart's Y axis.
 const MIN_WEIGHT = 2;
@@ -324,7 +332,7 @@ export default function PesoSection({ rootOnBack }) {
     const dir = total == null || total === 0 ? 'flat' : total > 0 ? 'down' : 'up';
     const weekLabel = weekOffset === 0
       ? t('weight.week')
-      : `${fmtDate(week.days[0].iso)} – ${fmtDate(week.days[6].iso)}`;
+      : fmtRange(week.days[0].iso, week.days[6].iso);
     return (
       <div
         ref={weekRef}
