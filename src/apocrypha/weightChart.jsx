@@ -473,7 +473,9 @@ export function WeightGraph({ log, goal, interactive = true, compact = false, on
         // Top-right toolbar: reset (only when zoomed/panned) then the gear.
         <div className="pchart-tools">
           {(domain || yDomain) && (
-            <button className="pchart-reset" onClick={resetView} aria-label="reset">⟲</button>
+            <button className="pchart-reset" onClick={resetView} aria-label="reset">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 12A7.5 7.5 0 1 0 7 6.4M7 2.5v4h4" /></svg>
+            </button>
           )}
           {!compact && (
             <div className="pchart-gear" ref={menuRef}>

@@ -15,14 +15,9 @@ const fmtDate = (iso) => {
   try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
   catch { return iso; }
 };
-// "14 – 20 dic", or "30 nov – 6 dic" across months. Each date is held together
-// with nbsp, so on a tight header the label can only break after the dash.
-const fmtRange = (from, to) => {
-  const nb = (x) => x.replace(/ /g, '\u00a0');
-  return from.slice(0, 7) === to.slice(0, 7)
-    ? nb(`${Number(from.slice(8))} – ${fmtDate(to)}`)
-    : `${nb(`${fmtDate(from)} –`)} ${nb(fmtDate(to))}`;
-};
+// "14 – 20 dic", or "30 nov – 6 dic" across months.
+const fmtRange = (from, to) =>
+  `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : fmtDate(from)} – ${fmtDate(to)}`;
 // Plausible human body-weight range (kg). Guards against typos like a missing
 // decimal point (92.9 → 929) that would otherwise blow up the chart's Y axis.
 const MIN_WEIGHT = 2;
@@ -344,9 +339,13 @@ export default function PesoSection({ rootOnBack }) {
       >
         <div className="peso-week-head">
           <div className="peso-week-nav-group">
-            <button className="peso-week-nav" onClick={goPrevWeek} aria-label={t('weight.prevWeek')}>‹</button>
+            <button className="peso-week-nav" onClick={goPrevWeek} aria-label={t('weight.prevWeek')}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
             <span className="peso-week-title">{weekLabel}</span>
-            <button className="peso-week-nav" onClick={goNextWeek} disabled={weekOffset === 0} aria-label={t('weight.nextWeek')}>›</button>
+            <button className="peso-week-nav" onClick={goNextWeek} disabled={weekOffset === 0} aria-label={t('weight.nextWeek')}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
           </div>
           {total == null ? (
             <span className="peso-week-total peso-week-total--flat">—</span>
@@ -355,7 +354,7 @@ export default function PesoSection({ rootOnBack }) {
               {dir !== 'flat' && (
                 <span className="peso-week-arrow" aria-hidden="true">{dir === 'down' ? '▼' : '▲'}</span>
               )}
-              {dir === 'flat' ? t('weight.noChange') : `${Math.abs(total)} ${unit}`}
+              {`${Math.abs(total)} ${unit}`}
             </span>
           )}
         </div>

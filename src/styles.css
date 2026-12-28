@@ -676,6 +676,7 @@ body {
   min-width: 0;
 }
 .back-btn {
+  display: grid; place-items: center; padding: 0;
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -2935,6 +2936,7 @@ body {
   display: flex; align-items: flex-start; gap: 6px;
 }
 .pchart-reset {
+  padding: 0;
   width: 26px; height: 26px; display: grid; place-items: center;
   border: 1px solid var(--line); border-radius: 6px;
   background: var(--cream); color: var(--wine);
@@ -2960,6 +2962,7 @@ body {
 /* Chart view gear (line/candles + trend-line tool), in the top-right toolbar. */
 .pchart-gear { position: relative; }
 .pchart-gear-btn {
+  padding: 0;
   width: 26px; height: 26px; display: grid; place-items: center;
   border: 1px solid var(--line); border-radius: 6px;
   background: var(--cream); color: var(--wine); cursor: pointer;
@@ -3064,7 +3067,7 @@ body {
 .peso-week-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .peso-week-nav-group { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .peso-week-nav {
-  flex: 0 0 auto;
+  flex: 0 0 auto; padding: 0;
   width: 26px; height: 26px;
   display: grid; place-items: center;
   border: 1px solid var(--line); border-radius: 7px;
@@ -3077,7 +3080,7 @@ body {
 .peso-week-title {
   font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.1em;
   text-transform: uppercase; color: var(--text-dim);
-  line-height: 1.1; text-align: center; min-width: 0;
+  white-space: nowrap;
 }
 .peso-week-head { gap: 8px; }
 .peso-week-nav-group { flex: 0 1 auto; }
@@ -3090,7 +3093,13 @@ body {
 .peso-week-arrow { font-size: 12px; line-height: 1; }
 .peso-week-total--down { color: #3f7a4a; }
 .peso-week-total--up   { color: var(--danger); }
-.peso-week-total--flat { color: var(--text-dim); font-weight: 600; font-size: 14px; }
+.peso-week-total--flat { color: var(--text-dim); font-weight: 600; }
+/* Tight enough that "28 sept – 4 oct" + "▼ 10.5 kg" stay on one line. */
+@media (max-width: 480px) {
+  .peso-week-title { font-size: 11px; letter-spacing: 0.02em; }
+  .peso-week-total { font-size: 15px; }
+  .peso-week-head, .peso-week-nav-group { gap: 6px; }
+}
 
 .peso-week-days { display: flex; gap: 6px; }
 .peso-week-day {

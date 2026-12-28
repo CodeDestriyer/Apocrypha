@@ -177,7 +177,6 @@ const DICT = {
   'weight.prevWeek': 'Semana anterior',
   'weight.nextWeek': 'Semana siguiente',
   'weight.weekNoData': 'Sin registros esta semana',
-  'weight.noChange': 'Sin cambios',
   'weight.chartView': 'Vista',
   'weight.chartLine': 'Línea',
   'weight.chartCandle': 'Velas',
