@@ -421,12 +421,13 @@ export function WeightGraph({ log, goal, interactive = true, compact = false, on
 
     svg = (
       <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} className="pchart-svg" role="img" {...handlers}>
-        <defs><clipPath id={clipId}><rect x={padL} y={0} width={plotW} height={H} /></clipPath></defs>
+        {/* +5: room for the last dot, which sits right on the plot's edge. */}
+        <defs><clipPath id={clipId}><rect x={padL} y={0} width={plotW + 5} height={H} /></clipPath></defs>
         {yTicks.map((v) => (
           <text key={`y${v}`} className="pchart-ylabel" x={padL - 5} y={Y(v) + 3} textAnchor="end">{v}</text>
         ))}
         {xTicks.map((tk, i) => (
-          <text key={`x${i}`} className="pchart-xlabel" x={Math.min(w - padR, Math.max(padL, tk.x))} y={H - (compact ? 4 : 8)} textAnchor="middle">{tk.label}</text>
+          <text key={`x${i}`} className="pchart-xlabel" x={Math.min(w - padR / 2, Math.max(padL, tk.x))} y={H - (compact ? 4 : 8)} textAnchor={tk.x > w - padR - 12 ? 'end' : 'middle'}>{tk.label}</text>
         ))}
         {gy != null && <line className="pchart-goal" x1={padL} y1={gy} x2={w - padR} y2={gy} />}
         <g clipPath={`url(#${clipId})`}>

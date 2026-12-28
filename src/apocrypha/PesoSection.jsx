@@ -10,7 +10,14 @@ const newId = () =>
     ? crypto.randomUUID()
     : String(Date.now()) + Math.random().toString(36).slice(2, 8);
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+// Local YYYY-MM-DD (avoids the UTC shift that toISOString would cause).
+const isoLocal = (d) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+const todayISO = () => isoLocal(new Date());
 const fmtDate = (iso) => {
   try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
   catch { return iso; }
@@ -28,13 +35,6 @@ const parseWeight = (raw) => {
   return Math.round(n * 10) / 10;
 };
 
-// Local YYYY-MM-DD (avoids the UTC shift that toISOString would cause).
-const isoLocal = (d) => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
 // Monday-start week containing `d`.
 const startOfWeek = (d) => {
   const dt = new Date(d);
