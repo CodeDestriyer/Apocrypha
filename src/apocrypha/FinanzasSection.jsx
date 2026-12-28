@@ -4,6 +4,8 @@ import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import { isAdmin } from '../varkanis/admin.js';
 import { fmtEur, parseAmount, newId } from './money.js';
+import SwipePages from './SwipePages.jsx';
+import useGastos from './useGastos.jsx';
 import { loadBankLinks, bankAction, bankAccounts, linkedAmount, applyBankBalances } from './bank.js';
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
@@ -53,7 +55,7 @@ function BankMarks({ keys, accounts }) {
 // account the user names freely (Efectivo, Revolut, N26…) holding a current EUR
 // amount. `bank` lists bank-account keys whose balances make up the amount
 // (see bank.js); the bank block is admin-only (Enable Banking restricted app).
-export default function FinanzasSection({ rootOnBack }) {
+function useCuentas(active) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
   const finances = Array.isArray(profile.finances) ? profile.finances : [];
@@ -83,6 +85,8 @@ export default function FinanzasSection({ rootOnBack }) {
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, [bankOpen]);
+
+  useEffect(() => { if (!active) { setMenuId(null); setBankOpen(false); } }, [active]);
 
   const refreshLinks = async () => {
     const l = await loadBankLinks();
@@ -162,8 +166,8 @@ export default function FinanzasSection({ rootOnBack }) {
     return l.error === 'expired' || until - Date.now() < RENEW_SOON_MS || !(l.accounts || []).length;
   });
 
-  const headerRight = (
-    <div className="finanzas-head">
+  const actions = (
+    <>
       {admin && (
         <div className="cards-gear" ref={bankRef}>
           <button className="cards-gear-btn finanzas-bank-gear" onClick={() => setBankOpen((o) => !o)} aria-label="Bancos">
@@ -221,101 +225,140 @@ export default function FinanzasSection({ rootOnBack }) {
       {editing == null && (
         <button className="search-add-btn" onClick={startAdd} aria-label={t('finanzas.add')}>+</button>
       )}
+    </>
+  );
+
+  const body = (
+    <div className="finanzas">
+      <div className="finanzas-total">
+        <span className="finanzas-total-label">{t('finanzas.total')}</span>
+        <span className="finanzas-total-value">{fmtEur(total)}</span>
+      </div>
+
+      {editing != null && (
+        <div className="cards-panel finanzas-form">
+          <input
+            className="cards-field-input"
+            value={draft.name}
+            autoFocus
+            placeholder={t('finanzas.namePlaceholder')}
+            onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+            maxLength={40}
+          />
+          {draft.bank.length > 0 ? (
+            <div className="finanzas-linked-amount">{fmtEur(linkedAmount(draft.bank, links) ?? parseAmount(draft.amount))}</div>
+          ) : (
+          <div className="finanzas-amountrow">
+            <input
+              className="cards-field-input finanzas-amount-input"
+              value={draft.amount}
+              inputMode="decimal"
+              placeholder={t('finanzas.amountPlaceholder')}
+              onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
+              maxLength={16}
+            />
+            <span className="finanzas-cur">€</span>
+          </div>
+          )}
+          {accounts.length > 0 && (
+            <div className="finanzas-banklist">
+              {accounts.map((a) => (
+                <label key={a.key} className="finanzas-bankopt">
+                  <input
+                    type="checkbox"
+                    checked={draft.bank.includes(a.key)}
+                    onChange={(e) => setDraft((d) => ({
+                      ...d,
+                      bank: e.target.checked ? [...d.bank, a.key] : d.bank.filter((k) => k !== a.key),
+                    }))}
+                  />
+                  <span className="finanzas-bankopt-name">{a.bank} · {a.iban ? `···${a.iban.slice(-4)}` : a.name}</span>
+                  <span className="finanzas-bankopt-amount">{a.amount != null ? fmtMoney(a.amount, a.currency) : '—'}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          <div className="cards-panel-actions">
+            <button className="cards-secondary-btn" onClick={cancel}>{t('cards.cancel')}</button>
+            <button className="cards-primary-btn" onClick={save} disabled={!canSave}>
+              {editing === 'new' ? t('finanzas.add') : t('cards.save')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ul className="finanzas-list">
+        {finances.map((f) => (
+          <li key={f.id} className={`finanza-card${menuId === f.id ? ' menu-open' : ''}`}>
+            <span className="finanza-name">
+              {f.name}
+              {Array.isArray(f.bank) && f.bank.length > 0 && <BankMarks keys={f.bank} accounts={accounts} />}
+            </span>
+            <span className="finanza-amount">{fmtEur(f.amount)}</span>
+            <div className="finanza-gear" ref={menuId === f.id ? menuRef : null}>
+              <button
+                className="cards-gear-btn cards-gear-btn--sm"
+                onClick={() => setMenuId((c) => (c === f.id ? null : f.id))}
+                aria-label={f.name}
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d={GEAR_PATH}/>
+                </svg>
+              </button>
+              {menuId === f.id && (
+                <div className="cards-gear-menu cards-gear-menu--right">
+                  <button className="cards-gear-item" onClick={() => startEdit(f)}>{t('cards.editCard')}</button>
+                  <button className="cards-gear-item cards-gear-item--danger" onClick={() => remove(f.id)}>{t('habits.delete')}</button>
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 
+  return { actions, body };
+}
+
+// Two pages: accounts and fixed monthly expenses. Phone swipes between them,
+// desktop has tabs. Each hook owns its page's state, so a half-filled form
+// survives a trip to the other page.
+export default function FinanzasSection({ rootOnBack, desktop = false }) {
+  const { t } = useStrings();
+  const [page, setPage] = useState(0);
+  const pages = [
+    { id: 'cuentas', title: t('nav.finanzas'), tab: t('finanzas.accounts'), ...useCuentas(page === 0) },
+    { id: 'gastos', title: t('nav.gastos'), tab: t('nav.gastos'), ...useGastos(page === 1) },
+  ];
+  const cur = pages[page];
+
   return (
-    <SubPage title={t('nav.finanzas')} onBack={rootOnBack} headerRight={headerRight}>
-      <div className="finanzas">
-        <div className="finanzas-total">
-          <span className="finanzas-total-label">{t('finanzas.total')}</span>
-          <span className="finanzas-total-value">{fmtEur(total)}</span>
-        </div>
-
-        {editing != null && (
-          <div className="cards-panel finanzas-form">
-            <input
-              className="cards-field-input"
-              value={draft.name}
-              autoFocus
-              placeholder={t('finanzas.namePlaceholder')}
-              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-              maxLength={40}
-            />
-            {draft.bank.length > 0 ? (
-              <div className="finanzas-linked-amount">{fmtEur(linkedAmount(draft.bank, links) ?? parseAmount(draft.amount))}</div>
-            ) : (
-            <div className="finanzas-amountrow">
-              <input
-                className="cards-field-input finanzas-amount-input"
-                value={draft.amount}
-                inputMode="decimal"
-                placeholder={t('finanzas.amountPlaceholder')}
-                onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value }))}
-                onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
-                maxLength={16}
-              />
-              <span className="finanzas-cur">€</span>
-            </div>
-            )}
-            {accounts.length > 0 && (
-              <div className="finanzas-banklist">
-                {accounts.map((a) => (
-                  <label key={a.key} className="finanzas-bankopt">
-                    <input
-                      type="checkbox"
-                      checked={draft.bank.includes(a.key)}
-                      onChange={(e) => setDraft((d) => ({
-                        ...d,
-                        bank: e.target.checked ? [...d.bank, a.key] : d.bank.filter((k) => k !== a.key),
-                      }))}
-                    />
-                    <span className="finanzas-bankopt-name">{a.bank} · {a.iban ? `···${a.iban.slice(-4)}` : a.name}</span>
-                    <span className="finanzas-bankopt-amount">{a.amount != null ? fmtMoney(a.amount, a.currency) : '—'}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            <div className="cards-panel-actions">
-              <button className="cards-secondary-btn" onClick={cancel}>{t('cards.cancel')}</button>
-              <button className="cards-primary-btn" onClick={save} disabled={!canSave}>
-                {editing === 'new' ? t('finanzas.add') : t('cards.save')}
-              </button>
-            </div>
+    <SubPage
+      title={desktop ? t('nav.finanzas') : cur.title}
+      onBack={rootOnBack}
+      headerRight={<div className="finanzas-head">{cur.actions}</div>}
+    >
+      {desktop ? (
+        <>
+          <div className="cstats-tabs finanzas-tabs" role="tablist">
+            {pages.map((p, i) => (
+              <button
+                key={p.id}
+                role="tab"
+                aria-selected={i === page}
+                className={`cstats-tab${i === page ? ' is-active' : ''}`}
+                onClick={() => setPage(i)}
+              >{p.tab}</button>
+            ))}
           </div>
-        )}
-
-        <ul className="finanzas-list">
-          {finances.map((f) => (
-            <li key={f.id} className={`finanza-card${menuId === f.id ? ' menu-open' : ''}`}>
-              <span className="finanza-name">
-                {f.name}
-                {Array.isArray(f.bank) && f.bank.length > 0 && <BankMarks keys={f.bank} accounts={accounts} />}
-              </span>
-              <span className="finanza-amount">{fmtEur(f.amount)}</span>
-              <div className="finanza-gear" ref={menuId === f.id ? menuRef : null}>
-                <button
-                  className="cards-gear-btn cards-gear-btn--sm"
-                  onClick={() => setMenuId((c) => (c === f.id ? null : f.id))}
-                  aria-label={f.name}
-                >
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d={GEAR_PATH}/>
-                  </svg>
-                </button>
-                {menuId === f.id && (
-                  <div className="cards-gear-menu cards-gear-menu--right">
-                    <button className="cards-gear-item" onClick={() => startEdit(f)}>{t('cards.editCard')}</button>
-                    <button className="cards-gear-item cards-gear-item--danger" onClick={() => remove(f.id)}>{t('habits.delete')}</button>
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-
-      </div>
+          {cur.body}
+        </>
+      ) : (
+        <SwipePages pages={pages} page={page} setPage={setPage} />
+      )}
     </SubPage>
   );
 }

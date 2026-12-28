@@ -3387,6 +3387,23 @@ body {
 .finanza-gear { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
 .finanza-card.menu-open { z-index: 30; }
 
+/* Phone: Finanzas / Gastos fijos side by side, dragged with the finger. The
+   gutter keeps card shadows inside the clip. */
+.swipe { margin: 0 -12px; padding: 0 12px; overflow-x: clip; touch-action: pan-y; min-height: 65vh; }
+.swipe-track { display: flex; align-items: flex-start; gap: 24px; transition: transform 0.25s ease-out; }
+.swipe-track.is-dragging { transition: none; }
+.swipe-page { flex: 0 0 100%; min-width: 0; }
+/* Off-screen page: no height, so it can't stretch the scroll, and no focus. */
+.swipe-page.is-idle { height: 0; overflow: hidden; visibility: hidden; }
+.swipe-dots { display: flex; justify-content: center; margin: -14px 0 4px; }
+.swipe-dot { padding: 8px 6px; border: 0; background: none; cursor: pointer; }
+.swipe-dot::before {
+  content: ''; display: block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold-dim); opacity: 0.45; transition: opacity 0.2s, background 0.2s;
+}
+.swipe-dot.is-active::before { background: var(--wine); opacity: 1; }
+.finanzas-tabs { margin-bottom: 14px; }
+
 /* Add / edit form: name + amount field with a trailing € marker. */
 .finanzas-form { display: flex; flex-direction: column; gap: 10px; }
 .finanzas-amountrow { position: relative; display: flex; align-items: center; }
@@ -3413,7 +3430,8 @@ body {
 }
 .finanzas-bankopt-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .finanzas-bankopt-amount { font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
-.sub-header:has(> .finanzas-head) { grid-template-columns: 80px 1fr 80px; }
+.sub-header:has(> .finanzas-head) .sub-title { white-space: nowrap; }
+.sub-header:has(> .finanzas-head > .cards-gear) { grid-template-columns: 80px 1fr 80px; }
 .finanzas-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .finanzas-head .cards-gear { margin-left: 0; }
 .sub-header .finanzas-bank-gear { position: relative; width: 36px; height: 36px; border-radius: 8px; }

@@ -6,7 +6,6 @@ import NavIcon from './navIcons.jsx';
 const NAV = [
   { id: 'heroe', label: 'tab.character', home: true, items: [
     { view: 'finanzas', label: 'nav.finanzas' },
-    { view: 'gastos', label: 'nav.gastos' },
   ] },
   { id: 'plan', label: 'nav.plan', items: [
     { view: 'tareas', label: 'nav.tareas' },

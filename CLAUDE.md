@@ -226,11 +226,12 @@ Env (Vercel): `ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PRIVATE_KEY` (the .pem
 contents), `CRON_SECRET`; optional `ENABLE_BANKING_REDIRECT_URL` (default
 `https://www.varkanis.com/api/bank`, must match the app's registered URL).
 
-## Gastos fijos (Héroe › Gastos fijos)
+## Gastos fijos (second page of Finanzas)
 
-`src/apocrypha/GastosSection.jsx`: monthly expenses in `profiles.fixed_expenses`
+Swipe on the phone (`SwipePages.jsx`), tabs on desktop; `FinanzasSection.jsx`
+hosts both pages. `src/apocrypha/useGastos.jsx`: monthly expenses in `profiles.fixed_expenses`
 (`[{ id, name, amount, created_at }]`, EUR/month, mergeable column). Shows the
-monthly total and ×12. Independent of Finanzas — never touches the balance.
+monthly total and ×12. Never touches the balance.
 Money helpers shared with Finanzas live in `money.js`.
 
 ## Unsent profile edits
