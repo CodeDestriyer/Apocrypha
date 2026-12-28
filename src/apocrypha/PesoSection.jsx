@@ -405,12 +405,13 @@ export default function PesoSection({ rootOnBack }) {
                 {weekWidget}
                 <button
                   className="peso-anadir-btn peso-anadir-btn--square"
-                  style={sqSize ? { width: sqSize, height: sqSize, flexBasis: sqSize } : undefined}
+                  style={sqSize ? { '--sq': `${sqSize}px` } : undefined}
                   onClick={openAdd}
                   aria-label={t('weight.add')}
                   aria-expanded={adding}
                 >
                   <span className="peso-anadir-plus">+</span>
+                  <span className="peso-anadir-text">{t('weight.add')}</span>
                 </button>
               </div>
             </div>

@@ -3496,13 +3496,26 @@ body {
 .peso-bottom .peso-week { flex: 1 1 auto; min-width: 0; margin-top: 0; }
 
 .peso-anadir-btn--square {
-  flex: 0 0 auto; align-self: stretch;
+  flex: 0 0 var(--sq, auto); align-self: stretch;
+  width: var(--sq, auto); height: var(--sq, auto);
   aspect-ratio: 1 / 1; /* fallback before JS measures the week's height */
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
 .peso-anadir-btn--square .peso-anadir-plus { font-size: 36px; }
 .peso-anadir-btn--square.is-active { background: var(--wine-deep); }
+.peso-anadir-btn--square .peso-anadir-text { display: none; }
+/* Phones: the week takes the full width, the button becomes a bar under it. */
+@media (max-width: 700px) {
+  .peso-bottom { flex-direction: column; }
+  .peso-anadir-btn--square {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    flex: 0 0 auto; width: 100%; height: 48px; aspect-ratio: auto;
+    font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .peso-anadir-btn--square .peso-anadir-plus { font-size: 22px; }
+  .peso-anadir-btn--square .peso-anadir-text { display: inline; }
+}
 
 /* Empty state (no weights yet): one wide add button after the graph slot */
 .peso-anadir-btn--wide {
