@@ -503,7 +503,7 @@ function DeckList({ decks, allDeckTags = [], allWords = [], onOpen, onAdd, onStu
                 </div>
               )
             )}
-            {newDeckBtn}
+            {!(studyExpanded && totalCards > 0) && newDeckBtn}
           </div>
 
           {studyExpanded && tagPickerOpen && allTags.length > 0 && (
