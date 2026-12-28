@@ -233,6 +233,16 @@ contents), `CRON_SECRET`; optional `ENABLE_BANKING_REDIRECT_URL` (default
 monthly total and ×12. Independent of Finanzas — never touches the balance.
 Money helpers shared with Finanzas live in `money.js`.
 
+## Unsent profile edits
+
+`ProfileContext` mirrors every edit the server hasn't confirmed to localStorage
+(`lr.pending:<uid>`: patch + the synced base it was made on). On the next
+successful read (`adopt()`) it is replayed over the fresh row by
+`src/pendingProfile.js`: item by item, conflicts go to the newer side
+(`edited_at` where the item has one, else the row's `updated_at`). A new
+profile column holding an array of `{ id }` items belongs in
+`MERGEABLE_COLUMNS`, or a conflict takes one side whole.
+
 ## Profile data / Supabase note
 
 User profiles (stats, skills, goals, etc.) are stored in Supabase. `DEFAULT_STATS` in `src/supabase.js` only applies on profile **creation** — changing labels there does not update existing rows. `loadProfile()` runs a `reconcileStats()` migration on read that normalizes existing profiles to current defaults (preserving values by position). When renaming/reordering stats, update `DEFAULT_STATS` and the migration handles the rest on next page load.

@@ -224,7 +224,7 @@ export async function deleteCardImage(url) {
 // only another session has are kept.
 
 // Deep equality that ignores key order (jsonb hands keys back reordered).
-function sameValue(a, b) {
+export function sameValue(a, b) {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
@@ -361,10 +361,11 @@ export const MERGEABLE_COLUMNS = [
   'rules', 'rule_groups', 'rule_layout',
   'notes', 'note_groups', 'note_layout',
   'tasks', 'decks', 'habits', 'habits_pending', 'fixed_expenses',
+  'weight_log', 'finances', 'test_results',
 ];
 
 // Columns holding a layout tree rather than a flat list of {id} items.
-const LAYOUT_COLUMNS = new Set(['rule_layout', 'note_layout']);
+export const LAYOUT_COLUMNS = new Set(['rule_layout', 'note_layout']);
 
 // Build a save patch by merging the pending local values of any mergeable column
 // against the row's live DB values. Fetches only the columns actually touched.

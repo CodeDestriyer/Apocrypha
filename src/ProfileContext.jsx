@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
-  supabase, loadProfile, createProfile, saveProfile, mergeProfilePatch, MERGEABLE_COLUMNS,
+  supabase, loadProfile, createProfile, saveProfile, mergeProfilePatch, sameValue,
   readStoredUser, readCachedProfile, writeCachedProfile, clearCachedProfile,
 } from './supabase.js';
+import { readPending, writePending, clearPending, rebaseColumn } from './pendingProfile.js';
 
 const ProfileContext = createContext(null);
 
@@ -17,6 +18,14 @@ const avatarOf = (user) => {
   return meta.avatar_url || meta.picture || null;
 };
 
+const withTimeout = (promise, ms, tag) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout:' + tag)), ms)),
+  ]);
+
+const RETRY_MS = 30_000;
+
 export function ProfileProvider({ children }) {
   // Paint from the cached profile straight away when the stored session belongs
   // to the same user; the DB copy is fetched in the background and reconciled
@@ -24,9 +33,16 @@ export function ProfileProvider({ children }) {
   const boot = useRef(null);
   if (boot.current === null) {
     const user = readStoredUser();
-    boot.current = { user, cached: readCachedProfile(user?.id) };
+    const synced = readCachedProfile(user?.id);
+    // Edits the last session couldn't send go on top of the synced copy.
+    const unsent = synced && readPending(user.id);
+    boot.current = {
+      user, unsent,
+      synced: unsent ? { ...synced, ...unsent.base } : synced,
+      cached: unsent ? { ...synced, ...unsent.patch } : synced,
+    };
   }
-  const { cached: bootCached, user: bootUser } = boot.current;
+  const { cached: bootCached, synced: bootSynced, unsent: bootUnsent, user: bootUser } = boot.current;
 
   const [status, setStatus] = useState(bootCached ? 'ready' : 'loading'); // loading | unauthenticated | need-name | ready | error
   const [profile, setProfile] = useState(bootCached);
@@ -35,20 +51,22 @@ export function ProfileProvider({ children }) {
   const [googleAvatar, setGoogleAvatar] = useState(bootCached ? avatarOf(bootUser) : null);
   const saveTimer = useRef(null);
   const maxTimer = useRef(null);
-  const pendingPatch = useRef({});
+  const retryTimer = useRef(null);
+  const pendingPatch = useRef(bootUnsent ? { ...bootUnsent.patch } : {});
+  const pendingAt = useRef(bootUnsent?.at ?? 0); // time of the last unsent edit
+  const inflight = useRef(null); // patch being saved right now
+  // A save failed: what's pending must be rebased on fresh data before resending.
+  const needRebase = useRef(false);
+  const saveSeq = useRef(0);
   const currentUserId = useRef(bootCached ? bootUser.id : null);
   const staleRef = useRef(!!bootCached);
   // Same flag as state, for effects that must not write from the cached copy.
   const [stale, setStale] = useState(!!bootCached);
   const retryBootRef = useRef(() => {});
-  // For the rule-column 3-way merge: `syncedRef` = last values confirmed synced
-  // with the DB (the merge baseline); `latestRef` = this session's current
-  // in-memory profile. Both are kept up to date as the profile loads and saves.
-  const syncedRef = useRef(bootCached);
-  const latestRef = useRef(bootCached);
+  // Last values confirmed synced with the DB — the baseline for every merge.
+  const syncedRef = useRef(bootSynced);
   const setSynced = (p) => {
     syncedRef.current = p;
-    latestRef.current = p;
     writeCachedProfile(p);
   };
   // For the background refresh-on-focus (B1): a live mirror of `status` so the
@@ -68,16 +86,10 @@ export function ProfileProvider({ children }) {
       setStatus((s) => (s === 'loading' ? 'unauthenticated' : s));
     }, 4000);
 
-    const withTimeout = (promise, ms, tag) =>
-      Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout:' + tag)), ms)),
-      ]);
-
     const dropStale = () => {
       staleRef.current = false;
       setStale(false);
-      pendingPatch.current = {};
+      pendingPatch.current = {}; // still on disk for that user's next login
       clearCachedProfile();
     };
 
@@ -118,8 +130,12 @@ export function ProfileProvider({ children }) {
         }
         if (p) {
           currentUserId.current = session.user?.id ?? null;
-          setSynced(p);
+          const unsent = readPending(p.id);
+          pendingPatch.current = unsent ? { ...unsent.patch } : {};
+          pendingAt.current = unsent?.at ?? 0;
           setProfile(p);
+          adopt(p, { ...p, ...unsent?.base });
+          if (unsent) flushNow();
           setStatus('ready');
         } else {
           // No "hero name" step: create the profile silently with a name
@@ -202,32 +218,46 @@ export function ProfileProvider({ children }) {
     };
   }, []);
 
-  // First DB read after painting from cache. Edits made on the cached copy are
-  // kept only where they can't clobber another device: a column nobody else
-  // touched keeps the local edit; a mergeable column changed elsewhere gets the
-  // usual 3-way merge with the cached copy as its base; any other column
-  // changed elsewhere takes the server's value.
-  const adoptFresh = (fresh) => {
-    const cached = syncedRef.current || {};
+  const hasPending = () => Object.keys(pendingPatch.current).length > 0;
+
+  // Mirror unsent edits (being saved or still queued) to disk.
+  const persistPending = () => {
+    const uid = currentUserId.current;
+    const patch = { ...inflight.current, ...pendingPatch.current };
+    const keys = Object.keys(patch);
+    if (!uid || !keys.length) return;
+    const synced = syncedRef.current ?? {};
+    writePending(uid, pendingAt.current, Object.fromEntries(keys.map((k) => [k, synced[k] ?? null])), patch);
+  };
+  useEffect(persistPending, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Take a row just read from the DB as the new truth, replaying unsent edits
+  // on top. `base` is what those edits were made against.
+  const adopt = (fresh, base) => {
     const pending = pendingPatch.current;
-    const base = { ...fresh };
+    const theirsNewer = Date.parse(fresh.updated_at) > pendingAt.current;
     for (const k of Object.keys(pending)) {
-      if (JSON.stringify(fresh[k]) === JSON.stringify(cached[k])) continue;
-      if (MERGEABLE_COLUMNS.includes(k)) base[k] = cached[k];
-      else delete pending[k];
+      if (k in fresh) pending[k] = rebaseColumn(k, base?.[k], pending[k], fresh[k], theirsNewer);
+      if (!(k in fresh) || sameValue(pending[k], fresh[k])) delete pending[k];
     }
-    const keep = new Set(Object.keys(pending));
-    staleRef.current = false;
-    setStale(false);
-    syncedRef.current = base;
-    writeCachedProfile(fresh);
+    setSynced(fresh);
+    if (hasPending()) persistPending();
+    else clearPending(fresh.id);
+    const merged = { ...fresh, ...pending };
     setProfile((curr) => {
-      const next = { ...(curr || {}) };
-      for (const k of Object.keys(fresh)) if (!keep.has(k)) next[k] = fresh[k];
-      latestRef.current = next;
+      // Unchanged columns keep their identity, so nothing downstream recomputes.
+      const next = { ...curr };
+      for (const k of Object.keys(merged)) if (!sameValue(curr?.[k], merged[k])) next[k] = merged[k];
       return next;
     });
-    if (keep.size) flushNow();
+  };
+
+  // First DB read after painting from cache.
+  const adoptFresh = (fresh) => {
+    staleRef.current = false;
+    setStale(false);
+    adopt(fresh, syncedRef.current);
+    flushNow();
   };
 
   const submitName = async (name) => {
@@ -243,68 +273,78 @@ export function ProfileProvider({ children }) {
     }
   };
 
+  const scheduleRetry = () => {
+    clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => flushNow(), RETRY_MS);
+  };
+
   const flushNow = () => {
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
     if (maxTimer.current) { clearTimeout(maxTimer.current); maxTimer.current = null; }
+    const uid = currentUserId.current;
+    if (!uid || !hasPending() || inflight.current) return; // a running save flushes the rest itself
     // Edits made on the cached copy wait for adoptFresh to rebase them.
-    if (staleRef.current) return;
+    if (staleRef.current) { retryBootRef.current(); scheduleRetry(); return; }
+    if (needRebase.current) { pullFresh(); return; }
+
     const toSave = pendingPatch.current;
-    if (!toSave || Object.keys(toSave).length === 0) return;
+    const base = syncedRef.current;
     pendingPatch.current = {};
+    inflight.current = toSave;
+    saveSeq.current++;
 
     // Mergeable columns (rules, tasks, decks…) go through a 3-way merge against
     // the row's live value so a stale session can't clobber items another device
     // added; everything else saves as a plain patch.
-    const needsMerge = MERGEABLE_COLUMNS.some((k) => k in toSave);
-    const build = needsMerge
-      ? mergeProfilePatch(toSave, syncedRef.current, latestRef.current)
-      : Promise.resolve(toSave);
-
-    return build
-      .catch((e) => {
-        // If fetching the live values for the merge fails, fall back to the plain
-        // patch rather than dropping the save entirely.
-        console.error('merge failed, saving local copy', e);
-        return toSave;
-      })
-      .then((patch) => saveProfile(patch))
+    withTimeout(mergeProfilePatch(toSave, base, toSave).then(saveProfile), 20_000, 'saveProfile')
       .then((saved) => {
-        if (!saved) return;
-        // The saved row is the merged truth. Advance the sync baseline, then
-        // reflect merged columns back into the UI so items added elsewhere show
-        // up — but only for columns without a newer edit already queued, so we
-        // don't clobber an in-flight local change.
-        syncedRef.current = saved;
-        writeCachedProfile(saved);
-        const reflect = MERGEABLE_COLUMNS.filter((k) => k in toSave && !(k in pendingPatch.current));
-        if (reflect.length === 0) {
-          latestRef.current = { ...latestRef.current, ...saved };
-          return;
-        }
-        setProfile((curr) => {
-          if (!curr) return curr;
-          const next = { ...curr };
-          for (const k of reflect) next[k] = saved[k];
-          latestRef.current = next;
-          return next;
-        });
+        inflight.current = null;
+        if (currentUserId.current !== uid) return;
+        // Edits made meanwhile were made on top of what was just sent.
+        adopt(saved, { ...base, ...toSave });
+        if (hasPending() && !saveTimer.current) flushNow();
       })
       .catch((e) => {
         console.error('save failed', e);
-        // Keep the unsaved changes pending (newer edits win) so the next
-        // edit/flush retries them instead of dropping them.
+        inflight.current = null;
+        if (currentUserId.current !== uid) return;
+        // Newer edits win; everything stays queued, here and on disk.
         pendingPatch.current = { ...toSave, ...pendingPatch.current };
+        needRebase.current = true;
+        persistPending();
+        scheduleRetry();
       });
+  };
+
+  // Re-read the row and replay unsent edits over it.
+  const pulling = useRef(false);
+  const pullFresh = async () => {
+    if (pulling.current || inflight.current) return;
+    pulling.current = true;
+    const uid = currentUserId.current;
+    const seq = saveSeq.current;
+    try {
+      const fresh = await withTimeout(loadProfile(), 10_000, 'loadProfile');
+      // A save that ran meanwhile already brought something newer.
+      if (!fresh || currentUserId.current !== uid || saveSeq.current !== seq) return;
+      needRebase.current = false;
+      adopt(fresh, syncedRef.current);
+      if (!saveTimer.current) flushNow();
+    } catch (e) {
+      console.error('profile refresh failed', e);
+      if (hasPending()) scheduleRetry();
+    } finally {
+      pulling.current = false;
+    }
   };
 
   const update = (patchOrFn) => {
     setProfile((curr) => {
       const patch = typeof patchOrFn === 'function' ? patchOrFn(curr) : patchOrFn;
       pendingPatch.current = { ...pendingPatch.current, ...patch };
-      const next = { ...curr, ...patch };
-      latestRef.current = next;
-      return next;
+      return { ...curr, ...patch };
     });
+    pendingAt.current = Date.now();
     // Idle debounce: save 600ms after the last change…
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flushNow, 600);
@@ -322,32 +362,14 @@ export function ProfileProvider({ children }) {
   // and in-progress UI state (open deck, study index) survive. Columns with an
   // unsaved local edit still queued are left untouched so we never clobber the
   // user's own pending changes.
-  const refreshFromServer = async () => {
+  const refreshFromServer = () => {
     if (document.visibilityState !== 'visible') return;
     if (staleRef.current) { retryBootRef.current(); return; }
     if (statusRef.current !== 'ready' || !currentUserId.current) return;
     const now = Date.now();
     if (now - lastRefreshRef.current < 4000) return; // throttle rapid focus toggles
     lastRefreshRef.current = now;
-    try {
-      const fresh = await loadProfile();
-      if (!fresh || !currentUserId.current) return;
-      const pending = pendingPatch.current;
-      setProfile((curr) => {
-        if (!curr) return curr;
-        const next = { ...curr };
-        for (const k of Object.keys(fresh)) {
-          if (k in pending) continue; // keep unsaved local edits for this column
-          next[k] = fresh[k];
-        }
-        latestRef.current = next;
-        return next;
-      });
-      syncedRef.current = fresh;
-      writeCachedProfile(fresh);
-    } catch (e) {
-      console.error('background profile refresh failed', e);
-    }
+    pullFresh();
   };
 
   // Flush pending changes when the tab is hidden or the page is unloading —
@@ -360,7 +382,7 @@ export function ProfileProvider({ children }) {
       if (document.visibilityState === 'hidden') flushNow();
       else if (document.visibilityState === 'visible') refreshFromServer();
     };
-    const onOnline = () => retryBootRef.current();
+    const onOnline = () => { if (staleRef.current) retryBootRef.current(); else flushNow(); };
     window.addEventListener('pagehide', flushNow);
     window.addEventListener('lr:flush-save', flushNow);
     window.addEventListener('online', onOnline);
