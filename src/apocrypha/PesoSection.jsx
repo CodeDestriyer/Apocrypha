@@ -115,10 +115,10 @@ export default function PesoSection({ rootOnBack }) {
     }
     const logged = days.filter((d) => d.weight != null);
     // Positive = lost. Measured from the last weight before this week, so it
-    // equals the sum of the day deltas. No weigh-ins → null ("—").
+    // equals the sum of the day deltas. No weigh-ins → 0.
     const total = logged.length
       ? (prevWeight(days[0].iso) ?? logged[0].weight) - logged[logged.length - 1].weight
-      : null;
+      : 0;
     return { days, total, count: logged.length };
   }, [log, weekOffset]);
 
@@ -324,8 +324,8 @@ export default function PesoSection({ rootOnBack }) {
   );
 
   const weekWidget = (() => {
-    const total = week.total != null ? Math.round(week.total * 10) / 10 : null;
-    const dir = total == null || total === 0 ? 'flat' : total > 0 ? 'down' : 'up';
+    const total = Math.round(week.total * 10) / 10;
+    const dir = total === 0 ? 'flat' : total > 0 ? 'down' : 'up';
     const weekLabel = weekOffset === 0
       ? t('weight.week')
       : fmtRange(week.days[0].iso, week.days[6].iso);
@@ -348,16 +348,12 @@ export default function PesoSection({ rootOnBack }) {
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
             </button>
           </div>
-          {total == null ? (
-            <span className="peso-week-total peso-week-total--flat">—</span>
-          ) : (
-            <span className={`peso-week-total peso-week-total--${dir}`}>
-              {dir !== 'flat' && (
-                <span className="peso-week-arrow" aria-hidden="true">{dir === 'down' ? '▼' : '▲'}</span>
-              )}
-              {`${Math.abs(total)} ${unit}`}
-            </span>
-          )}
+          <span className={`peso-week-total peso-week-total--${dir}`}>
+            {dir !== 'flat' && (
+              <span className="peso-week-arrow" aria-hidden="true">{dir === 'down' ? '▼' : '▲'}</span>
+            )}
+            {`${Math.abs(total)} ${unit}`}
+          </span>
         </div>
         <div className="peso-week-days">
           {week.days.map((d) => {
