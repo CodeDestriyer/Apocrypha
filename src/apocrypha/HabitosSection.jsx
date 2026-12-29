@@ -364,7 +364,6 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
           <TaskShape type={habitTaskType(hb)} done={task?.done} missed={task?.missed} size={30} />
         </button>
         <span className="habito-name">{hb.name}</span>
-        <span className="habito-since">{t('habits.since')} {fmtSince(hb.since)}</span>
         <div className="habito-do-score">
           <span className="habito-do-done">{done}</span>
           <span className="habito-days-label">{t('habits.of')} {total}</span>
