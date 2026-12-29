@@ -266,6 +266,27 @@ export function resizeRect(r0, dir, dx, dy, lock) {
   return { x: x1, y: y1, w, h };
 }
 
+// Drag one side of an image to crop it. The picture itself stays put, so
+// pulling a side back out reveals what was cut, up to the original edge.
+export function cropImage(it, dir, dx, dy) {
+  const c = it.crop || { x: 0, y: 0, w: 1, h: 1 };
+  const axis = (p, size, cp, cs, d, start) => {
+    const full = size / cs;
+    const p0 = p - cp * full;
+    const min = Math.min(MIN_SIZE, size);
+    let a = p, b = p + size;
+    if (start) a = Math.max(p0, Math.min(a + d, b - min));
+    else b = Math.min(p0 + full, Math.max(b + d, a + min));
+    return { p: a, size: b - a, cp: (a - p0) / full, cs: (b - a) / full };
+  };
+  if (dir === 'e' || dir === 'w') {
+    const r = axis(it.x, it.w, c.x, c.w, dx, dir === 'w');
+    return { x: r.p, w: r.size, crop: { ...c, x: r.cp, w: r.cs } };
+  }
+  const r = axis(it.y, it.h, c.y, c.h, dy, dir === 'n');
+  return { y: r.p, h: r.size, crop: { ...c, y: r.cp, h: r.cs } };
+}
+
 // Smart guides: nudge `r` so one of its edges/centre lines up with another
 // item's, within `th`. Returns the correction and the guide segments to draw.
 export function snapMove(r, others, th) {

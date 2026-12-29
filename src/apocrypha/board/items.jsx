@@ -208,9 +208,14 @@ export const ShapeView = memo(function ShapeView({ it, editing, onText, onDone }
 });
 
 export const ImageView = memo(function ImageView({ it }) {
+  const c = it.crop;
+  const style = c && {
+    left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.h) * 100}%`,
+    width: `${100 / c.w}%`, height: `${100 / c.h}%`,
+  };
   return (
     <div className="wb-item wb-image" data-id={it.id} style={{ left: it.x, top: it.y, width: it.w, height: it.h }}>
-      <img src={it.src} alt="" draggable={false} />
+      <img src={it.src} alt="" draggable={false} style={style} />
     </div>
   );
 });

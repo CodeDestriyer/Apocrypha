@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStrings } from '../../strings.jsx';
 import { DEFAULT_LINK, DEFAULT_SIZE, createItem, createLink, hasText, newId } from './model.js';
 import {
-  SIDES, boundsOf, centerOf, clamp, containsPt, containsRect, dist, intersectsRect, linkGeometry,
+  SIDES, boundsOf, centerOf, clamp, containsPt, containsRect, cropImage, dist, intersectsRect, linkGeometry,
   nearSide, normRect, rectOf, resizeRect, snapMove, unionRect,
 } from './geometry.js';
 import { FrameView, ImageView, Links, ShapeView, StickyView, TextView } from './items.jsx';
@@ -556,6 +556,8 @@ export default function BoardEditor({ boardId, onClose }) {
             const r = resizeRect(r0, dir, dx, dy, true);
             p = { x: r.x, y: r.y, w: r.w, size: Math.max(4, Math.round(single.size * (r.w / r0.w) * 10) / 10) };
           }
+        } else if (single.type === 'image' && dir.length === 1) {
+          p = cropImage(single, dir, dx, dy);
         } else {
           p = resizeRect(r0, dir, dx, dy, single.type === 'sticky' || single.type === 'image' || ev.shiftKey);
         }
@@ -1081,7 +1083,12 @@ export default function BoardEditor({ boardId, onClose }) {
   let handles = [];
   if (showSel && idle && !editing && !lockedSel) {
     if (single?.type === 'connector') handles = [];
-    else if (single?.type === 'sticky' || single?.type === 'image') handles = CORNERS;
+    else if (single?.type === 'sticky') handles = CORNERS;
+    else if (single?.type === 'image') {
+      // A crop bar needs room between the corner dots.
+      const wide = single.w * cam.z >= 56, tall = single.h * cam.z >= 56;
+      handles = [...CORNERS, ...(wide ? ['n', 's'] : []), ...(tall ? ['e', 'w'] : [])];
+    }
     else if (single?.type === 'text') handles = [...CORNERS, 'e', 'w'];
     else if (single) handles = ALL_HANDLES;
     else if (selItems.some((i) => i.type !== 'connector')) handles = CORNERS;
@@ -1158,7 +1165,7 @@ export default function BoardEditor({ boardId, onClose }) {
           ))}
           {showSel && selBox && single?.type !== 'connector' && (
             <div className={`wb-selbox${editing ? ' editing' : ''}${lockedSel ? ' locked' : ''}`} style={sr(selBox)}>
-              {handles.map((h) => <div key={h} className={`wb-handle wb-handle--${h}`} data-handle={h} />)}
+              {handles.map((h) => <div key={h} className={`wb-handle wb-handle--${h}${single?.type === 'image' && h.length === 1 ? ' wb-handle--crop' : ''}`} data-handle={h} />)}
             </div>
           )}
           {showAnchors && SIDES.map((side) => {

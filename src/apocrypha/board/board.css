@@ -64,7 +64,12 @@
   outline: calc(1.5px / var(--z)) solid var(--wb-hover);
 }
 
+.wb-image { overflow: hidden; }
 .wb-image img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
   display: block;
   width: 100%;
   height: 100%;
@@ -182,6 +187,12 @@
 .wb-handle--s { left: 50%; top: 100%; cursor: ns-resize; }
 .wb-handle--sw { left: 0; top: 100%; cursor: nesw-resize; }
 .wb-handle--w { left: 0; top: 50%; cursor: ew-resize; }
+
+/* Image crop bars: solid, sitting on the edge; ::before widens the grab area. */
+.wb-handle--crop { background: var(--wb-sel); border: 0; border-radius: 3px; }
+.wb-handle--crop.wb-handle--n, .wb-handle--crop.wb-handle--s { width: 28px; height: 5px; }
+.wb-handle--crop.wb-handle--e, .wb-handle--crop.wb-handle--w { width: 5px; height: 28px; }
+.wb-handle--crop::before { content: ''; position: absolute; inset: -5px; }
 
 .wb-anchor, .wb-cend {
   position: absolute;
