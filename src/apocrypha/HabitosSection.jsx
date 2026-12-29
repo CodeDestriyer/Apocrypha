@@ -592,8 +592,29 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         )}
       </div>
     );
+    const actions = quitting && !editing ? (
+      <div className="habito-actions">
+        <button
+          className="habito-slip-btn"
+          onClick={() => { closePrecedent(); setSlipId(null); if (precId !== detail.id) setPrecId(detail.id); }}
+          aria-expanded={precId === detail.id}
+          aria-label={t('habits.addPrecedent')}
+          title={t('habits.addPrecedent')}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" />
+            <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" />
+            <path d="M17 20v2" />
+            <path d="M2 7h2" />
+            <path d="M20 17h2" />
+            <path d="M7 2v2" />
+          </svg>
+        </button>
+        {gear}
+      </div>
+    ) : gear;
     return (
-      <SubPage title={quitting && !editing ? null : detail.name} onBack={closeDetail} headerRight={gear}>
+      <SubPage title={quitting && !editing ? null : detail.name} onBack={closeDetail} headerRight={actions}>
         {editing ? renderEditForm() : (
           <div className="habito-detail">
             {quitting && renderPath(detail)}
@@ -635,8 +656,8 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                   </button>
                 </div>
               </div>
-            ) : (
-              <button className={`habito-precedent-btn${quitting ? ' habito-precedent-btn--line' : ''}`} onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
+            ) : !quitting && (
+              <button className="habito-precedent-btn" onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
                 {t('habits.addPrecedent')}
               </button>
             )}

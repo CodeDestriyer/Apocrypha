@@ -3335,9 +3335,13 @@ body {
 .habito-precedent-btn:hover { filter: brightness(1.08); }
 .habito-precedent-btn:active { filter: brightness(0.92); }
 .habito-precedent-btn:disabled { opacity: 0.45; cursor: default; }
-/* Dejar's detail: outlined, the counter is what should stand out. */
-.habito-precedent-btn--line { align-self: stretch; background: transparent; color: var(--wine); }
-.habito-precedent-btn--line:hover { background: rgba(74, 21, 11, 0.06); filter: none; }
+/* Dejar's detail header: break-the-chain (new precedente) next to the gear. */
+.habito-actions { display: flex; align-items: center; justify-self: end; gap: 6px; }
+.habito-slip-btn {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: none; border-radius: 8px; background: none; color: var(--wine); cursor: pointer;
+}
+.habito-slip-btn:hover, .habito-slip-btn[aria-expanded="true"] { background: rgba(74, 21, 11, 0.08); }
 .racha-title {
   margin: -8px 0 6px; text-align: center; overflow-wrap: anywhere;
   font-family: 'Cinzel', serif; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--ink);
