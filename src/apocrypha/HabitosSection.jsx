@@ -59,9 +59,10 @@ const fmtPrecedent = (iso) => {
 //   Descanso / Otros) groups and colours the list.
 // - Hacer (`type: 'tareas'`): handed out daily as tasks of their `taskType`
 //   (habitTasks.js), counting days done out of days handed out. Eventos live
-//   here too, but only count days like Dejar.
+//   here too, but only count days like Dejar, until marked done (`doneAt`
+//   freezes the count; unmarking resumes it from `since`).
 // A habit is
-// { id, name, since, type?, taskType?, taskUntil?, log?, runs?, precedents?, created_at } on
+// { id, name, since, type?, taskType?, taskUntil?, log?, doneAt?, runs?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct? } (pct = how much
 // of the day's ascesis got done anyway, 0–100; not asked on Dejar).
 // Pendientes (profile.habits_pending, listed per page) are ascesis queued for later — no clock
@@ -206,7 +207,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     if (!window.confirm(t('habits.resetConfirm'))) return;
     const nowISO = new Date().toISOString();
     setHabits((h) => h.map((x) => (x.id === id
-      ? { ...x, since: nowISO, runs: [...arr(x.runs), { since: x.since, until: nowISO }] }
+      ? { ...x, since: nowISO, doneAt: null, runs: [...arr(x.runs), { since: x.since, until: x.doneAt ?? nowISO }] }
       : x)));
     setEditSince(null);
   };
@@ -372,9 +373,41 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     );
   };
 
-  const renderCard = (hb) => {
+  const toggleEvent = (id) =>
+    setHabits((h) => h.map((x) => (
+      x.id === id ? { ...x, doneAt: x.doneAt ? null : new Date().toISOString() } : x
+    )));
+
+  const renderEventCard = (hb) => {
+    const done = !!hb.doneAt;
+    const end = done ? new Date(hb.doneAt).getTime() : now;
     const since = new Date(hb.since).getTime();
-    const from = kindOf(hb) === 'dejar' ? streaksOf(hb, now).at(-1).from : since;
+    const { days, h, m, sec } = elapsedParts(end - (Number.isNaN(since) ? end : since));
+    return (
+      <li key={hb.id} className={`habito-do${done ? ' is-done' : ''}`} onClick={() => openDetail(hb)}>
+        <button
+          className="habito-do-check"
+          role="checkbox"
+          aria-checked={done}
+          aria-label={`${hb.name}: ${t('habits.done')}`}
+          onClick={(e) => { e.stopPropagation(); toggleEvent(hb.id); }}
+        >
+          <HabitShape type="evento" filled={done} size={30} />
+        </button>
+        <span className="habito-name">{hb.name}</span>
+        <div className="habito-ev-count">
+          <div className="habito-do-score">
+            <span className="habito-do-done">{days}</span>
+            <span className="habito-days-label">{days === 1 ? t('habits.day') : t('habits.days')}</span>
+          </div>
+          {!done && hb.timer !== false && <span className="habito-clock">{pad(h)}:{pad(m)}:{pad(sec)}</span>}
+        </div>
+      </li>
+    );
+  };
+
+  const renderCard = (hb) => {
+    const { from } = streaksOf(hb, now).at(-1);
     const { days, h, m, sec } = elapsedParts(now - (Number.isNaN(from) ? now : from));
     const showTimer = hb.timer !== false;
     return (
@@ -742,11 +775,15 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     const defs = doing ? DO_TYPES : HABIT_TYPES;
     const list = habits.filter((h) => kindOf(h) === kind);
     const groups = (doing ? [...TYPE_ORDER, 'evento'] : HABIT_TYPE_ORDER)
-      .map((tp) => ({ type: tp, items: list.filter((h) => groupOf(h) === tp) }))
+      .map((tp) => {
+        const items = list.filter((h) => groupOf(h) === tp);
+        // Finished events sink to the bottom.
+        return { type: tp, items: tp === 'evento' ? items.sort((a, b) => !!a.doneAt - !!b.doneAt) : items };
+      })
       .filter((g) => g.items.length);
     // Nothing but Otros: no folder heading.
     const flat = groups.length === 1 && groups[0].type === 'otros';
-    const card = (h) => (isTaskHabit(h) ? renderDoCard(h) : renderCard(h));
+    const card = (h) => (isTaskHabit(h) ? renderDoCard(h) : h.type === 'evento' ? renderEventCard(h) : renderCard(h));
     const queued = pending.filter((p) => kindOf(p) === kind).length;
     return (
       <div className="habitos">

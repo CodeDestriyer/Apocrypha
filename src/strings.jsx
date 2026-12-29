@@ -190,6 +190,7 @@ const DICT = {
   'habits.placeholderHacer': '¿Qué quieres hacer?',
   'habits.of': 'de',
   'habits.doneToday': 'Hecho hoy',
+  'habits.done': 'Hecho',
   'habits.add': 'Añadir',
   'habits.since': 'desde',
   'habits.precedentDeleteConfirm': '¿Eliminar este precedente?',
