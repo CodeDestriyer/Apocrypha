@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStrings } from '../strings.jsx';
 import './landing.css';
 import { useProfile } from '../ProfileContext.jsx';
-import { signInWithGoogle, signOut } from '../supabase.js';
+import { getSession, signInWithGoogle, signOut } from '../supabase.js';
 import { isInAppBrowser } from '../inAppBrowser.js';
 import { TESTS } from './tests/data.js';
 import TestRunner from './tests/TestRunner.jsx';
@@ -12,6 +12,7 @@ import NetworkStrip from './NetworkStrip.jsx';
 import { BOOK_PAGE } from './books.js';
 import Book3D from './Book3D.jsx';
 import { hasPurchase, bookUrl, openCheckout, waitForPurchase, isForSale } from './purchase.js';
+import { saveBuyIntent, readBuyIntent, clearBuyIntent } from './buyIntent.js';
 import { CARD_COURSES, MENTES } from './products.js';
 import CourseViewer from './CourseViewer.jsx';
 import Panel from './Panel.jsx';
@@ -40,22 +41,21 @@ const SHOW_PEOPLE = false;
 
 const COURSES = [MENTES];
 
-function BuyPanel({ course, authed, onRegister, onOwned }) {
+// `resume`: back from the sign-in that "Comprar" asked for — go on to checkout.
+function BuyPanel({ course, authed, onRegister, onOwned, resume = false, onResumed }) {
   const { t } = useStrings();
   const [phase, setPhase] = useState('idle'); // 'idle' | 'confirming'
   const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    if (!authed) { setEmail(''); return undefined; }
+    let cancelled = false;
+    getSession().then((s) => { if (!cancelled) setEmail(s?.user?.email ?? ''); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [authed]);
 
   const label = `${t('preview.buy')} · ${course.price.currency}${course.price.amount}`;
-
-  // A purchase is tied to an account, so signing in has to come first — but the
-  // button still says what it's for: registering alone unlocks nothing.
-  if (!authed) {
-    return (
-      <button className="promo-cta-btn" type="button" onClick={onRegister}>
-        {label}
-      </button>
-    );
-  }
 
   const buy = async () => {
     setError('');
@@ -73,12 +73,32 @@ function BuyPanel({ course, authed, onRegister, onOwned }) {
     }
   };
 
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!resume || !authed || resumed.current) return;
+    resumed.current = true;
+    onResumed();
+    // The account may already own it, bought on another device.
+    hasPurchase(course.id).then((ok) => (ok ? onOwned() : buy())).catch(() => {});
+  }, [resume, authed]);
+
+  // A purchase is tied to an account, so signing in has to come first — but the
+  // button still says what it's for: registering alone unlocks nothing.
+  if (!authed) {
+    return (
+      <button className="promo-cta-btn" type="button" onClick={() => onRegister(course)}>
+        {label}
+      </button>
+    );
+  }
+
   return (
     <>
       <button className="promo-cta-btn" type="button" onClick={buy} disabled={phase === 'confirming'}>
         {phase === 'confirming' ? t('preview.buyWait') : label}
       </button>
       {error && <p className="promo-gate-error">{error}</p>}
+      {email && <p className="promo-account">{email}</p>}
     </>
   );
 }
@@ -406,7 +426,8 @@ function ProfileModal({ onClose }) {
   );
 }
 
-function RegisterModal({ onClose }) {
+function RegisterModal({ product, onClose }) {
+  const { t } = useStrings();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -415,6 +436,7 @@ function RegisterModal({ onClose }) {
   const onGoogle = async () => {
     setBusy(true);
     setErr(null);
+    if (product) saveBuyIntent(product.view);
     try { await signInWithGoogle(); }
     catch (e) { setErr(e.message); setBusy(false); }
   };
@@ -441,13 +463,22 @@ function RegisterModal({ onClose }) {
     <div className="reg-overlay" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="reg-modal" onClick={(e) => e.stopPropagation()}>
         <button className="reg-close" onClick={onClose} aria-label="Cerrar">×</button>
-        <span className="reg-icon" aria-hidden="true"><PersonIcon size={26} /></span>
+        {product ? (
+          <div className="reg-product">
+            <img src={product.cover ?? product.logo} alt="" />
+            <div>
+              <strong>{product.name ?? product.title}</strong>
+              <span>{product.price.currency}{product.price.amount}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="reg-icon" aria-hidden="true"><PersonIcon size={26} /></span>
+        )}
         {inApp ? (
           <>
             <h2 className="reg-title">Abre en tu navegador</h2>
             <p className="reg-sub">
-              Esta app no permite registrarse desde su navegador interno. Para crear
-              tu cuenta, abre esta página en <strong>Chrome</strong> o <strong>Safari</strong>.
+              Esta app no permite entrar con Google desde su navegador interno. Para {product ? 'comprar' : 'crear tu cuenta'}, abre esta página en <strong>Chrome</strong> o <strong>Safari</strong>.
             </p>
             <ol className="gate-steps">
               <li>Toca el menú <strong>⋯</strong> arriba en la esquina.</li>
@@ -456,18 +487,20 @@ function RegisterModal({ onClose }) {
             <button className="reg-google" onClick={copyLink}>
               <span>{copied ? '✓ Enlace copiado' : 'Copiar enlace'}</span>
             </button>
-            <p className="reg-fine">Ahí podrás registrarte con Google en un toque.</p>
+            {!product && <p className="reg-fine">Ahí podrás registrarte con Google en un toque.</p>}
           </>
         ) : (
           <>
-            <h2 className="reg-title">Crea tu cuenta</h2>
-            <p className="reg-sub">Regístrate para guardar tus resultados y seguir tu evolución.</p>
+            <h2 className="reg-title">{product ? t('buy.signinTitle') : 'Crea tu cuenta'}</h2>
+            <p className="reg-sub">
+              {product ? t('buy.signinSub') : 'Regístrate para guardar tus resultados y seguir tu evolución.'}
+            </p>
             <button className="reg-google" onClick={onGoogle} disabled={busy}>
               <span className="reg-google-g">G</span>
               <span>{busy ? '…' : 'Continuar con Google'}</span>
             </button>
             {err && <p className="reg-err">{err}</p>}
-            <p className="reg-fine">Al continuar, tu progreso se guardará en tu cuenta.</p>
+            {!product && <p className="reg-fine">Al continuar, tu progreso se guardará en tu cuenta.</p>}
           </>
         )}
       </div>
@@ -670,14 +703,14 @@ function CoursesPage({ authed, onRegister }) {
           owned={!!owned[viewer.id]}
           onOwned={() => setOwned((prev) => ({ ...prev, [viewer.id]: true }))}
           authed={authed}
-          onRegister={() => { setViewer(null); onRegister(); }}
+          onRegister={(c) => { setViewer(null); onRegister(c); }}
         />
       )}
     </main>
   );
 }
 
-function BookPage({ course, authed, onRegister }) {
+function BookPage({ course, authed, onRegister, resume, onResumed }) {
   const book = BOOK_PAGE[course.id];
   const [owned, setOwned] = useState(false);
   const [viewer, setViewer] = useState(false);
@@ -714,7 +747,7 @@ function BookPage({ course, authed, onRegister }) {
               </button>
             ) : (
               <>
-                <BuyPanel course={course} authed={authed} onRegister={onRegister} onOwned={() => setOwned(true)} />
+                <BuyPanel course={course} authed={authed} onRegister={onRegister} onOwned={() => setOwned(true)} resume={resume} onResumed={onResumed} />
                 <button className="landing-test-go book-sample" type="button" onClick={() => setViewer(true)}>
                   Leer un fragmento
                 </button>
@@ -783,14 +816,14 @@ function BookPage({ course, authed, onRegister }) {
           owned={owned}
           onOwned={() => setOwned(true)}
           authed={authed}
-          onRegister={() => { setViewer(false); onRegister(); }}
+          onRegister={(c) => { setViewer(false); onRegister(c); }}
         />
       )}
     </main>
   );
 }
 
-function CardCoursePage({ course, authed, onRegister }) {
+function CardCoursePage({ course, authed, onRegister, resume, onResumed }) {
   const { t } = useStrings();
   const [owned, setOwned] = useState(false);
   const [open, setOpen] = useState(false);
@@ -819,7 +852,7 @@ function CardCoursePage({ course, authed, onRegister }) {
                 {started ? t('course.continue') : t('course.open')}
               </button>
             ) : isForSale(course.id) ? (
-              <BuyPanel course={course} authed={authed} onRegister={onRegister} onOwned={() => { setOwned(true); setOpen(true); }} />
+              <BuyPanel course={course} authed={authed} onRegister={onRegister} onOwned={() => { setOwned(true); setOpen(true); }} resume={resume} onResumed={onResumed} />
             ) : (
               <button className="promo-cta-btn" type="button" disabled>{t('course.soon')}</button>
             )}
@@ -839,9 +872,24 @@ export default function Landing() {
   // The landing is a single page, but the catalogue needs a shareable URL —
   // a payments review asks for a link that shows the price, and so does anyone
   // linking to the book. Hash only: no server rewrite to get wrong.
-  const [view, setView] = useState(() => (
-    VIEWS.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'home'
-  ));
+  const [view, setView] = useState(() => {
+    const hash = window.location.hash.slice(1);
+    if (VIEWS.includes(hash)) return hash;
+    const intent = readTake() ? null : readBuyIntent();
+    return VIEWS.includes(intent) ? intent : 'home';
+  });
+
+  // Kept in storage until the session is up: a slow sign-in can remount the
+  // landing, and the URL still carries the OAuth tokens before that.
+  const [resumeBuy, setResumeBuy] = useState(false);
+  useEffect(() => {
+    if (!authed) return;
+    const intent = readBuyIntent();
+    clearBuyIntent();
+    if (!intent || intent !== view) return;
+    history.replaceState(null, '', `#${intent}`);
+    setResumeBuy(true);
+  }, [authed]);
 
   const [takeToken, setTakeToken] = useState(readTake);
 
@@ -863,6 +911,8 @@ export default function Landing() {
   }, [view]);
 
   const goTo = (next) => {
+    clearBuyIntent();
+    setResumeBuy(false);
     setView(next);
     const hash = next === 'home' ? ' ' : `#${next}`;
     history.replaceState(null, '', next === 'home' ? window.location.pathname : hash);
@@ -881,6 +931,8 @@ export default function Landing() {
 
   const [activeTest, setActiveTest] = useState(null);
   const [showRegister, setShowRegister] = useState(false);
+  const [registerFor, setRegisterFor] = useState(null); // product being bought, if any
+  const signInToBuy = (product) => { setRegisterFor(product); setShowRegister(true); };
   const [showProfile, setShowProfile] = useState(false);
 
   const saveResult = (record) => {
@@ -946,11 +998,11 @@ export default function Landing() {
         </main>
       )}
       {view === 'tests' && <TestsPage onStart={setActiveTest} />}
-      {view === 'courses' && <CoursesPage authed={authed} onRegister={() => setShowRegister(true)} />}
+      {view === 'courses' && <CoursesPage authed={authed} onRegister={signInToBuy} />}
       {view === 'panel' && <Panel />}
-      {view === 'libro' && <BookPage course={COURSES[0]} authed={authed} onRegister={() => setShowRegister(true)} />}
+      {view === 'libro' && <BookPage course={COURSES[0]} authed={authed} onRegister={signInToBuy} resume={resumeBuy} onResumed={() => setResumeBuy(false)} />}
       {CARD_COURSES.filter((c) => c.view === view).map((c) => (
-        <CardCoursePage key={c.id} course={c} authed={authed} onRegister={() => setShowRegister(true)} />
+        <CardCoursePage key={c.id} course={c} authed={authed} onRegister={signInToBuy} resume={resumeBuy} onResumed={() => setResumeBuy(false)} />
       ))}
 
       <footer className="landing-foot">
@@ -978,7 +1030,7 @@ export default function Landing() {
         />
       )}
 
-      {showRegister && <RegisterModal onClose={() => setShowRegister(false)} />}
+      {showRegister && <RegisterModal product={registerFor} onClose={() => { setShowRegister(false); setRegisterFor(null); }} />}
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
     </div>
   );

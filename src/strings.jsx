@@ -386,6 +386,8 @@ const DICT = {
   'course.error': 'No se pudo cargar el curso. Actualiza la página.',
   'preview.buyWait': 'Confirmando…',
   'preview.buyError': 'No se pudo abrir el pago.',
+  'buy.signinTitle': 'Entra para comprar',
+  'buy.signinSub': 'La compra queda en tu cuenta de Google.',
   'preview.buySlow': 'El pago se está procesando. Vuelve en un minuto.',
   'landing.searchPlaceholder': 'Buscar test…',
   'landing.searchCoursesPlaceholder': 'Buscar curso…',

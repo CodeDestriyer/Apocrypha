@@ -77,6 +77,10 @@ Flow: sign in -> `Paddle.Checkout.open()` with the Supabase user id in
 `customData` -> Paddle posts `transaction.completed` to `api/paddle-webhook.js`
 -> a row lands in `purchases` -> `api/book.js` signs a URL for `full.pdf`.
 
+Google returns to the bare origin, so "Comprar" while signed out leaves the product
+in sessionStorage (`buyIntent.js`); the landing reopens that page and goes on to
+checkout.
+
 Which product was paid for is resolved from the **price id server-side**, never
 from `custom_data` — that field comes from the browser. Storage RLS
 (`courses_full_read`) independently requires a `purchases` row, so the database
