@@ -129,6 +129,9 @@ function readSiteHash() {
 function readStandalone() {
   try {
     if (typeof window === 'undefined') return false;
+    // Phone-simulator extensions show the site in an iframe and fake
+    // navigator.standalone; a real install is never framed.
+    if (window.self !== window.top) return false;
     if (readSiteHash() && !isApocryphaPath()) return false;
     return (
       window.matchMedia?.('(display-mode: standalone)').matches ||
