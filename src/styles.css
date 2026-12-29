@@ -3205,6 +3205,8 @@ body {
    instead of being covered by it. */
 .habito-card.menu-open { z-index: 30; }
 .habito-add { margin-top: 0; }
+.habito-add :is(.tareas-type-picker, .cards-panel-actions),
+.habito-edit :is(.tareas-type-picker, .cards-panel-actions) { flex-wrap: wrap; }
 
 /* Mark folders (Reglas-visor style, tinted by the mark colour). Collapsed by
    default; the bold header is the toggle. */
@@ -3270,6 +3272,33 @@ body {
 .desktop-content .habito-count { align-items: center; margin-right: 40px; }
 .desktop-content .habito-days { font-size: 44px; }
 .desktop-content .habito-gear { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); }
+
+/* Hacer: today's check, name, days done. The name gets the full width on the
+   phone, with the score under it; desktop fits everything in one row. */
+.habito-do {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center;
+  column-gap: 6px; row-gap: 4px; text-align: left;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--paper); box-shadow: var(--shadow);
+  padding: 12px 14px 12px 6px; cursor: pointer;
+}
+.habito-do-check {
+  grid-row: 1 / 3; width: 48px; height: 48px;
+  display: grid; place-items: center;
+  border: none; background: none; padding: 0; cursor: pointer;
+}
+.habito-do-check:disabled { opacity: 0.35; cursor: default; }
+.habito-do .habito-name { grid-column: 2 / 4; }
+.habito-do .habito-since { grid-column: 2; }
+.habito-do-score { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.habito-do-done {
+  font-family: 'Cinzel', serif; font-size: 26px; font-weight: 700; line-height: 1;
+  color: var(--wine);
+}
+.desktop-content .habito-do { padding: 14px 20px 14px 10px; }
+.desktop-content .habito-do .habito-name { grid-column: 2; }
+.desktop-content .habito-do-score { grid-column: 3; grid-row: 1 / 3; }
+.desktop-content .habito-do-done { font-size: 36px; }
 
 /* Card is tappable — opens the habit's detail view. */
 .habito-card--tap { cursor: pointer; }

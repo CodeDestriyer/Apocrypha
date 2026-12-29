@@ -233,7 +233,7 @@ function Shell() {
             {view === 'pizarras' && <PizarraSection rootOnBack={() => setView('home')} />}
             {view === 'calendario' && <CalendarioSection />}
             {view === 'peso' && <PesoSection rootOnBack={() => setView('home')} />}
-            {view === 'habitos' && <HabitosSection rootOnBack={() => setView('home')} />}
+            {view === 'habitos' && <HabitosSection desktop rootOnBack={() => setView('home')} />}
             {view === 'tareas' && <TareasSection rootOnBack={() => setView('home')} />}
             {view === 'finanzas' && <FinanzasSection desktop rootOnBack={() => setView('home')} />}
             {view === 'salud' && <SaludSection rootOnBack={() => setView('home')} />}

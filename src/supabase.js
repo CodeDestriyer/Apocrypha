@@ -351,6 +351,11 @@ export function mergeHabits(base, mine, theirs) {
     if (m.precedents || t.precedents) {
       out.precedents = sortPrecedents(mergeArrayById(precedentsOf(b), precedentsOf(m), precedentsOf(t)));
     }
+    if (m.log && t.log) {
+      out.log = { ...t.log };
+      for (const d of Object.keys(m.log)) if (m.log[d] !== b.log?.[d]) out.log[d] = m.log[d];
+      for (const d of Object.keys(b.log ?? {})) if (!(d in m.log)) delete out.log[d];
+    }
     return out;
   });
 }

@@ -19,7 +19,7 @@ export default function SwipePages({ pages, page, setPage }) {
   const onTouchStart = (e) => {
     const p = e.touches[0];
     // Dragging inside a field moves the caret.
-    touch.current = e.touches.length === 1 && !e.target.closest('input, select')
+    touch.current = e.touches.length === 1 && !e.target.closest('input, select, textarea')
       ? { x: p.clientX, y: p.clientY, locked: false } : null;
     if (e.touches.length > 1) setDrag(null);
   };

@@ -16,8 +16,8 @@ Modules:
   - `RulesSection.jsx` — Reglas: Spanish grammar rules in nested folders.
 - `SaludSection.jsx` — hub over Peso + Ascesis.
   - `PesoSection.jsx` / `weightChart.jsx` / `WeightRuler.jsx` — weight tracking.
-  - `HabitosSection.jsx` — quit-counters. Habits marked Tareas are also put
-    on the daily task list (`habitTasks.js`, synced app-wide from `App.jsx`).
+  - `HabitosSection.jsx` — two pages: Dejar (quit-counters) and Hacer (daily
+    ones, put on the task list by `habitTasks.js`, synced app-wide from `App.jsx`).
 - `FinanzasSection.jsx` — account balances in EUR.
 - `ConocimientoSection.jsx` — the personal knowledge base: a tagged
   Zettelkasten of flat, atomic notes, no folders. A SEPARATE section from Reglas on purpose: the

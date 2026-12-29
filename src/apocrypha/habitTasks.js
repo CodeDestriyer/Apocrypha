@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
-import { TASK_TYPES, DEFAULT_TYPE, todayISO, shiftISO, taskDay } from './taskTypes.jsx';
+import { TASK_TYPES, DEFAULT_TYPE, todayISO, localISO, shiftISO, taskDay } from './taskTypes.jsx';
 
-// Ascesis marked "Tareas" are daily to-dos: each one is put on today's and
-// tomorrow's Tareas list as an ordinary task linked back by `habitId`.
+// Ascesis on the Hacer page (`type: 'tareas'`) are daily to-dos: each one is put on
+// today's and tomorrow's Tareas list as an ordinary task linked back by `habitId`.
 // `habit.taskUntil` is the last day already handed out, so a task deleted in
 // Tareas isn't put back. Task ids derive from habit + day, so two devices
 // generating the same day merge (tasks merge by id) instead of duplicating.
+// `habit.log` = { day: 1 done | 0 not } keeps each handed-out day's result, so
+// deleting the task doesn't erase it. Days never handed out aren't in it.
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -14,15 +16,41 @@ export const isTaskHabit = (h) => h?.type === 'tareas';
 export const habitTaskType = (h) => (TASK_TYPES[h?.taskType] ? h.taskType : DEFAULT_TYPE);
 const habitTaskId = (habitId, day) => `hab:${habitId}:${day}`;
 
-// Patch adding the missing tasks up to tomorrow, or null when nothing is due.
+// The habit's log brought up to date with its tasks; same object if it already is.
+function foldLog(h, tasks) {
+  const log = h.log ?? {};
+  let next = log;
+  for (const x of tasks) {
+    if (x.habitId !== h.id) continue;
+    const day = taskDay(x), v = x.done ? 1 : 0;
+    if (next[day] === v) continue;
+    if (next === log) next = { ...log };
+    next[day] = v;
+  }
+  return next === log ? h.log : next;
+}
+
+// Days done out of days handed out, from the start (or last reset) to today.
+export function habitScore(h, tasks, today) {
+  const since = localISO(new Date(h.since));
+  const days = Object.entries(foldLog(h, tasks) ?? {}).filter(([d]) => d >= since && d <= today);
+  return { done: days.filter(([, v]) => v).length, total: days.length };
+}
+export const habitTaskOn = (h, tasks, day) => tasks.find((x) => x.id === habitTaskId(h.id, day));
+
+// Patch adding the missing tasks up to tomorrow and logging results, or null when nothing is due.
 // Days the app wasn't opened are not backfilled.
 function planHabitTasks(habits, tasks, today) {
   const tomorrow = shiftISO(today, 1);
   const ids = new Set(tasks.map((x) => x.id));
   const added = [];
   let changed = false;
-  const nextHabits = habits.map((h) => {
-    if (!isTaskHabit(h) || h.taskUntil >= tomorrow) return h;
+  const nextHabits = habits.map((prev) => {
+    if (!isTaskHabit(prev)) return prev;
+    const log = foldLog(prev, tasks);
+    const h = log === prev.log ? prev : { ...prev, log };
+    if (h !== prev) changed = true;
+    if (h.taskUntil >= tomorrow) return h;
     const from = h.taskUntil >= today ? shiftISO(h.taskUntil, 1) : today;
     for (let day = from; day <= tomorrow; day = shiftISO(day, 1)) {
       const id = habitTaskId(h.id, day);
@@ -58,7 +86,7 @@ export function useHabitTaskSync(enabled) {
     if (!planHabitTasks(arr(habits), arr(profile.tasks), today)) return;
     update((curr) => planHabitTasks(arr(curr.habits), arr(curr.tasks), today) ?? {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habits, today]);
+  }, [habits, profile?.tasks, today]);
 }
 
 // Edit a habit (`changes` = fields to set) or delete it (`changes` = null),
@@ -72,7 +100,10 @@ export function habitPatch(curr, id, changes) {
         if (h.id !== id) return h;
         next = { ...h, ...changes };
         // Re-marking it later should hand out tomorrow again.
-        if (!isTaskHabit(next) && next.taskUntil > today) next.taskUntil = today;
+        if (!isTaskHabit(next) && next.taskUntil > today) {
+          next.taskUntil = today;
+          if (next.log) next.log = Object.fromEntries(Object.entries(next.log).filter(([d]) => d <= today));
+        }
         return next;
       })
     : arr(curr.habits).filter((h) => h.id !== id);

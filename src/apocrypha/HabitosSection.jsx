@@ -4,8 +4,9 @@ import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import WeightRuler from './WeightRuler.jsx';
 import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitTypes.jsx';
-import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape } from './taskTypes.jsx';
-import { habitPatch, habitTaskType } from './habitTasks.js';
+import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape, localISO } from './taskTypes.jsx';
+import { habitPatch, habitTaskType, habitTaskOn, habitScore, isTaskHabit } from './habitTasks.js';
+import SwipePages from './SwipePages.jsx';
 import { precedentsOf, sortPrecedents } from './precedents.js';
 import { childDropIndex } from './noteTree.js';
 import { useStoredState } from '../drafts.js';
@@ -26,6 +27,10 @@ const elapsedParts = (ms) => {
     sec: s % 60,
   };
 };
+const PAGES = ['dejar', 'hacer'];
+const kindOf = (h) => (isTaskHabit(h) ? 'hacer' : 'dejar');
+// Folder: the mark on Dejar (unmarked → Otros), the task type on Hacer.
+const groupOf = (h) => (isTaskHabit(h) ? habitTaskType(h) : habitTypeOf(h) ?? 'otros');
 const arr = (v) => (Array.isArray(v) ? v : []);
 const pad = (n) => String(n).padStart(2, '0');
 const fmtSince = (iso) => {
@@ -33,24 +38,25 @@ const fmtSince = (iso) => {
     return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch { return iso; }
 };
-const dayInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtPrecedent = (iso) => {
   try {
     return new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   } catch { return iso; }
 };
 
-// "Ascesis" (Salud › Ascesis) — a quit-counter. Each entry counts up live from
-// the moment you started (or last relapsed); a relapse resets the clock. Each
-// habit carries an optional mark (Nutrición / Descanso / Tareas / Otros) that
-// groups and colours the list; Tareas habits are also handed out daily as tasks
-// of their `taskType` (habitTasks.js). A habit is
-// { id, name, since, type?, taskType?, taskUntil?, precedents?, created_at } on
+// "Ascesis" (Plan › Ascesis), two pages (phone swipes, desktop has tabs):
+// - Dejar: quit-counters, counting up live from the moment you started (or last
+//   relapsed); a relapse resets the clock. An optional mark (Nutrición /
+//   Descanso / Eventos / Otros) groups and colours the list.
+// - Hacer (`type: 'tareas'`): handed out daily as tasks of their `taskType`
+//   (habitTasks.js), counting days done out of days handed out.
+// A habit is
+// { id, name, since, type?, taskType?, taskUntil?, log?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct } (pct = how much
 // of the day's ascesis got done anyway, 0–100).
-// Pendientes (profile.habits_pending) are ascesis queued for later — no clock
+// Pendientes (profile.habits_pending, listed per page) are ascesis queued for later — no clock
 // until "Empezar" moves one into habits, starting from that moment.
-export default function HabitosSection({ rootOnBack }) {
+export default function HabitosSection({ rootOnBack, desktop = false }) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
   const habits = Array.isArray(profile.habits) ? profile.habits : [];
@@ -66,10 +72,12 @@ export default function HabitosSection({ rootOnBack }) {
   }, []);
 
   const [draft, setDraft] = useStoredState(formKey('draft'), '');
+  // Page whose add form is open.
+  const [adding, setAdding] = useStoredState(formKey('addKind'), null);
+  const [page, setPage] = useState(adding === 'hacer' ? 1 : 0);
   const [draftType, setDraftType] = useStoredState(formKey('draftType'), null);
   const [draftTaskType, setDraftTaskType] = useStoredState(formKey('draftTaskType'), DEFAULT_TYPE);
   const [draftNote, setDraftNote] = useStoredState(formKey('draftNote'), '');
-  const [adding, setAdding] = useStoredState(formKey('adding'), false);
   // The Pendientes screen only comes back along with its open form.
   useEffect(() => { if (!adding) setShowPending(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [editId, setEditId] = useStoredState(formKey('editId'), null);
@@ -113,13 +121,15 @@ export default function HabitosSection({ rootOnBack }) {
     const name = draft.trim();
     if (!name) return;
     const nowISO = new Date().toISOString();
-    const taskType = draftType === 'tareas' ? { taskType: draftTaskType } : {};
-    const item = { id: newId(), name, type: draftType, ...taskType, note: draftNote.trim(), created_at: nowISO };
+    const kind = adding === 'hacer'
+      ? { type: 'tareas', taskType: draftTaskType }
+      : { type: habitTypeOf({ type: draftType }) };
+    const item = { id: newId(), name, ...kind, note: draftNote.trim(), created_at: nowISO };
     if (showPending) {
       update((curr) => ({ habits_pending: [item, ...arr(curr.habits_pending)] }));
     } else {
       setHabits((h) => [{ ...item, since: nowISO }, ...h]);
-      expandGroup(draftType ?? 'otros'); // don't hide a fresh habit inside a collapsed folder
+      expandGroup(groupOf(item)); // don't hide a fresh habit inside a collapsed folder
     }
     closeAdd();
   };
@@ -131,7 +141,7 @@ export default function HabitosSection({ rootOnBack }) {
       habits_pending: arr(curr.habits_pending).filter((x) => x.id !== p.id),
       habits: [{ ...p, since: nowISO, created_at: nowISO }, ...arr(curr.habits)],
     }));
-    expandGroup(habitTypeOf(p) ?? 'otros');
+    expandGroup(groupOf(p));
   };
   // Reorder Pendientes the way Reglas does: grab the grip, a ghost follows the
   // pointer, the row lands in the gap under it on release.
@@ -158,9 +168,11 @@ export default function HabitosSection({ rootOnBack }) {
         const list = arr(curr.habits_pending);
         const item = list.find((x) => x.id === p.id);
         if (!item) return {};
-        const rest = list.filter((x) => x.id !== p.id);
-        rest.splice(index, 0, item);
-        return { habits_pending: rest };
+        // Only this page's rows are on screen: reorder them within their own slots.
+        const mine = (x) => kindOf(x) === kindOf(item);
+        const order = list.filter((x) => mine(x) && x.id !== p.id);
+        order.splice(index, 0, item);
+        return { habits_pending: list.map((x) => (mine(x) ? order.shift() : x)) };
       });
     };
     window.addEventListener('pointermove', onMove);
@@ -174,7 +186,7 @@ export default function HabitosSection({ rootOnBack }) {
     setDraftType(null);
     setDraftTaskType(DEFAULT_TYPE);
     setDraftNote('');
-    setAdding(false);
+    setAdding(null);
   };
   const reset = (id) => {
     setMenuId(null);
@@ -192,7 +204,7 @@ export default function HabitosSection({ rootOnBack }) {
     setMenuId(null);
     setEditId(hb.id);
     setEditText(hb.name);
-    setEditType(habitTypeOf(hb));
+    setEditType(isTaskHabit(hb) ? 'tareas' : habitTypeOf(hb));
     setEditTaskType(habitTaskType(hb));
     setEditTimer(hb.timer !== false);
     setEditNote(hb.note ?? '');
@@ -202,6 +214,7 @@ export default function HabitosSection({ rootOnBack }) {
     if (!name) return;
     const taskType = editType === 'tareas' ? { taskType: editTaskType } : {};
     update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, timer: editTimer, note: editNote.trim() }));
+    setPage(editType === 'tareas' ? 1 : 0);
     setEditId(null);
   };
   const cancelEdit = () => setEditId(null);
@@ -265,7 +278,7 @@ export default function HabitosSection({ rootOnBack }) {
     </div>
   );
 
-  // Which Tareas type a Tareas-marked habit's daily task gets.
+  // Which Tareas type a Hacer habit's daily task gets.
   const taskTypePicker = (selected, onPick) => (
     <div className="tareas-type-picker">
       {TYPE_ORDER.map((tp) => (
@@ -284,13 +297,52 @@ export default function HabitosSection({ rootOnBack }) {
     </div>
   );
 
-  // Group by mark; unmarked habits fall under Otros. A list that's all Otros
-  // renders flat, without a folder heading.
-  const groupOf = (h) => habitTypeOf(h) ?? 'otros';
-  const groups = HABIT_TYPE_ORDER
-    .map((tp) => ({ type: tp, items: habits.filter((h) => groupOf(h) === tp) }))
-    .filter((g) => g.items.length);
-  const flat = groups.length === 1 && groups[0].type === 'otros';
+  const switcher = (selected, onPick) => (
+    <div className="cstats-tabs finanzas-tabs" role="tablist">
+      {PAGES.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={k === selected}
+          className={`cstats-tab${k === selected ? ' is-active' : ''}`}
+          onClick={() => onPick(k)}
+        >{t(`habits.${k}`)}</button>
+      ))}
+    </div>
+  );
+
+  const today = localISO(new Date(now));
+  const tasks = arr(profile.tasks);
+  const toggleToday = (id) =>
+    update((curr) => ({
+      tasks: arr(curr.tasks).map((x) => (x.id === id ? { ...x, done: !x.done, missed: false } : x)),
+    }));
+
+  const renderDoCard = (hb) => {
+    const task = habitTaskOn(hb, tasks, today);
+    const { done, total } = habitScore(hb, tasks, today);
+    return (
+      <li key={hb.id} className="habito-do" onClick={() => openDetail(hb)}>
+        <button
+          className="habito-do-check"
+          role="checkbox"
+          aria-checked={!!task?.done}
+          aria-label={`${hb.name}: ${t('habits.doneToday')}`}
+          disabled={!task}
+          onClick={(e) => { e.stopPropagation(); toggleToday(task.id); }}
+        >
+          <TaskShape type={habitTaskType(hb)} done={task?.done} missed={task?.missed} size={30} />
+        </button>
+        <span className="habito-name">{hb.name}</span>
+        <span className="habito-since">{t('habits.since')} {fmtSince(hb.since)}</span>
+        <div className="habito-do-score">
+          <span className="habito-do-done">{done}</span>
+          <span className="habito-days-label">{t('habits.of')} {total}</span>
+        </div>
+      </li>
+    );
+  };
 
   const renderCard = (hb) => {
     const since = new Date(hb.since).getTime();
@@ -329,13 +381,17 @@ export default function HabitosSection({ rootOnBack }) {
         className="cards-field-input"
         value={editText}
         autoFocus
-        placeholder={t('habits.placeholder')}
+        placeholder={t(editType === 'tareas' ? 'habits.placeholderHacer' : 'habits.placeholder')}
         onChange={(e) => setEditText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') cancelEdit(); }}
         maxLength={60}
       />
-      {markPicker(editType, setEditType)}
-      {editType === 'tareas' && taskTypePicker(editTaskType, setEditTaskType)}
+      {switcher(editType === 'tareas' ? 'hacer' : 'dejar', (k) => {
+        if (k !== (editType === 'tareas' ? 'hacer' : 'dejar')) setEditType(k === 'hacer' ? 'tareas' : null);
+      })}
+      {editType === 'tareas'
+        ? taskTypePicker(editTaskType, setEditTaskType)
+        : markPicker(editType, setEditType)}
       <textarea
         className="cards-field-input habito-note"
         value={editNote}
@@ -345,14 +401,16 @@ export default function HabitosSection({ rootOnBack }) {
         maxLength={2000}
       />
       <div className="habito-edit-opts">
-        <button
-          type="button"
-          className={`habito-edit-opt ${editTimer ? 'on' : ''}`}
-          onClick={() => setEditTimer((v) => !v)}
-          aria-pressed={editTimer}
-        >
-          {editTimer ? t('habits.timerHide') : t('habits.timerShow')}
-        </button>
+        {editType !== 'tareas' && (
+          <button
+            type="button"
+            className={`habito-edit-opt ${editTimer ? 'on' : ''}`}
+            onClick={() => setEditTimer((v) => !v)}
+            aria-pressed={editTimer}
+          >
+            {editTimer ? t('habits.timerHide') : t('habits.timerShow')}
+          </button>
+        )}
         <button type="button" className="habito-edit-opt" onClick={() => reset(editId)}>
           {t('habits.reset')}
         </button>
@@ -370,7 +428,7 @@ export default function HabitosSection({ rootOnBack }) {
         className="cards-field-input"
         value={draft}
         autoFocus
-        placeholder={t('habits.placeholder')}
+        placeholder={t(adding === 'hacer' ? 'habits.placeholderHacer' : 'habits.placeholder')}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') add();
@@ -378,8 +436,9 @@ export default function HabitosSection({ rootOnBack }) {
         }}
         maxLength={60}
       />
-      {markPicker(draftType, setDraftType)}
-      {draftType === 'tareas' && taskTypePicker(draftTaskType, setDraftTaskType)}
+      {adding === 'hacer'
+        ? taskTypePicker(draftTaskType, setDraftTaskType)
+        : markPicker(draftType, setDraftType)}
       <textarea
         className="cards-field-input habito-note"
         value={draftNote}
@@ -404,7 +463,6 @@ export default function HabitosSection({ rootOnBack }) {
     const editing = editId === detail.id;
     const precedents = precedentsOf(detail);
     const note = (detail.note ?? '').trim();
-    const today = dayInput(new Date(now));
     const precDay = precDate ?? today;
     const gear = editing ? null : (
       <div className="habito-gear habito-gear--header" ref={menuId === detail.id ? menuRef : null}>
@@ -522,22 +580,25 @@ export default function HabitosSection({ rootOnBack }) {
   }
 
   if (showPending) {
+    const kind = PAGES[page];
     return (
       <SubPage title={t('habits.pending')} onBack={closePending}>
         <div className="habitos">
           {!adding && (
             <div className="habitos-topbar">
-              <button className="search-add-btn" onClick={() => setAdding(true)} aria-label={t('habits.add')}>+</button>
+              <button className="search-add-btn" onClick={() => setAdding(kind)} aria-label={t('habits.add')}>+</button>
             </div>
           )}
           {adding && renderAddForm()}
           <ul className={`habitos-list${pendDrag ? ' dragging' : ''}`} ref={pendListRef}>
-            {pending.map((p) => (
+            {pending.filter((p) => kindOf(p) === kind).map((p) => (
               <li key={p.id} data-node-key={p.id} className={`habito-pend${pendDrag === p.id ? ' dragging' : ''}`}>
                 <div className="habito-pend-main">
                   <div className="habito-nameline">
                     <span className="habito-nameicon">
-                      <HabitShape type={habitTypeOf(p) ?? 'otros'} size={18} />
+                      {kind === 'hacer'
+                        ? <TaskShape type={habitTaskType(p)} done size={18} />
+                        : <HabitShape type={groupOf(p)} size={18} />}
                     </span>
                     <span className="habito-name">{p.name}</span>
                   </div>
@@ -565,31 +626,37 @@ export default function HabitosSection({ rootOnBack }) {
     );
   }
 
-  return (
-    <SubPage title={t('habits.title')} onBack={rootOnBack}>
+  const renderPage = (kind) => {
+    const doing = kind === 'hacer';
+    const defs = doing ? TASK_TYPES : HABIT_TYPES;
+    const list = habits.filter((h) => kindOf(h) === kind);
+    const groups = (doing ? TYPE_ORDER : HABIT_TYPE_ORDER)
+      .map((tp) => ({ type: tp, items: list.filter((h) => groupOf(h) === tp) }))
+      .filter((g) => g.items.length);
+    // Nothing but Otros: no folder heading.
+    const flat = groups.length === 1 && groups[0].type === 'otros';
+    const card = doing ? renderDoCard : renderCard;
+    const queued = pending.filter((p) => kindOf(p) === kind).length;
+    return (
       <div className="habitos">
-        {!adding && (
+        {adding === kind ? renderAddForm() : (
           <div className="habitos-topbar">
             <button className="habito-pend-btn" onClick={openPending}>
               {t('habits.pending')}
-              {pending.length > 0 && <span className="habito-precedents-count">{pending.length}</span>}
+              {queued > 0 && <span className="habito-precedents-count">{queued}</span>}
             </button>
-            <button className="search-add-btn" onClick={() => setAdding(true)} aria-label={t('habits.add')}>+</button>
+            <button className="search-add-btn" onClick={() => setAdding(kind)} aria-label={t('habits.add')}>+</button>
           </div>
         )}
 
-        {adding && renderAddForm()}
-
         {flat ? (
-          <ul className="habitos-list">{groups[0].items.map(renderCard)}</ul>
+          <ul className="habitos-list">{groups[0].items.map(card)}</ul>
         ) : (
           <div className="habito-folders">
-            {groups.map((g) => {
-              const key = g.type;
+            {groups.map(({ type: key, items }) => {
               const isOpen = !collapsed.has(key);
-              const color = HABIT_TYPES[g.type].color;
               return (
-                <div className="habito-folder" key={key} style={{ '--mark-color': color }}>
+                <div className="habito-folder" key={key} style={{ '--mark-color': defs[key].color }}>
                   <button
                     className={`habito-folder-head${isOpen ? ' open' : ''}`}
                     onClick={() => toggleFolder(key)}
@@ -598,18 +665,36 @@ export default function HabitosSection({ rootOnBack }) {
                     <svg className={`habito-folder-chevron${isOpen ? ' open' : ''}`} viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M9 6l6 6-6 6" />
                     </svg>
-                    <span className="habito-folder-name">
-                      {t(HABIT_TYPES[g.type].labelKey)}
-                    </span>
-                    <span className="habito-folder-count">{g.items.length}</span>
+                    <span className="habito-folder-name">{t(defs[key].labelKey)}</span>
+                    <span className="habito-folder-count">{items.length}</span>
                   </button>
-                  {isOpen && <ul className="habitos-list habito-folder-body">{g.items.map(renderCard)}</ul>}
+                  {isOpen && <ul className="habitos-list habito-folder-body">{items.map(card)}</ul>}
                 </div>
               );
             })}
           </div>
         )}
       </div>
+    );
+  };
+
+  return (
+    <SubPage
+      title={desktop ? t('habits.title') : t(`habits.${PAGES[page]}`)}
+      onBack={rootOnBack}
+    >
+      {desktop ? (
+        <>
+          {switcher(PAGES[page], (k) => setPage(PAGES.indexOf(k)))}
+          {renderPage(PAGES[page])}
+        </>
+      ) : (
+        <SwipePages
+          pages={PAGES.map((k) => ({ id: k, title: t(`habits.${k}`), body: renderPage(k) }))}
+          page={page}
+          setPage={setPage}
+        />
+      )}
     </SubPage>
   );
 }
