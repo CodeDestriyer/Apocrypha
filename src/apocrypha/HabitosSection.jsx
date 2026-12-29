@@ -7,7 +7,7 @@ import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitT
 import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape, localISO } from './taskTypes.jsx';
 import { habitPatch, habitTaskType, habitTaskOn, habitScore, isTaskHabit } from './habitTasks.js';
 import SwipePages from './SwipePages.jsx';
-import { precedentsOf, sortPrecedents, streakOf } from './precedents.js';
+import { precedentsOf, sortPrecedents, streaksOf } from './precedents.js';
 import { childDropIndex } from './noteTree.js';
 import { useStoredState } from '../drafts.js';
 
@@ -47,6 +47,17 @@ const fmtSince = (iso) => {
     return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch { return iso; }
 };
+// "25 oct – 16 dic"; the year only when it isn't this one. `to` null = today.
+const fmtRange = (from, to, nowLabel) => {
+  const year = new Date().getFullYear();
+  const f = (ms) => {
+    const d = new Date(ms);
+    return d.toLocaleDateString('es-ES', {
+      day: 'numeric', month: 'short', ...(d.getFullYear() !== year && { year: 'numeric' }),
+    });
+  };
+  return `${f(from)} – ${to == null ? nowLabel : f(to)}`;
+};
 const fmtPrecedent = (iso) => {
   try {
     return new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -62,8 +73,8 @@ const fmtPrecedent = (iso) => {
 //   here too, but only count days like Dejar.
 // A habit is
 // { id, name, since, type?, taskType?, taskUntil?, log?, runs?, precedents?, created_at } on
-// profile.habits; a precedent is { id, at, reason, pct } (pct = how much
-// of the day's ascesis got done anyway, 0–100).
+// profile.habits; a precedent is { id, at, reason, pct? } (pct = how much
+// of the day's ascesis got done anyway, 0–100; not asked on Dejar).
 // Pendientes (profile.habits_pending, listed per page) are ascesis queued for later — no clock
 // until "Empezar" moves one into habits, starting from that moment.
 export default function HabitosSection({ rootOnBack, desktop = false }) {
@@ -249,29 +260,33 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   const openDetail = (hb) => { setMenuId(null); setEditId(null); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
   // A "precedente" marks a day (today by default) as a slip. On Dejar it restarts
-  // the counter (streakOf); elsewhere it's only logged.
+  // the counter (streaksOf); elsewhere it's only logged.
   const addPrecedent = () => {
     const reason = precReason.trim();
-    if (!reason || precPct == null) return;
+    const asksPct = kindOf(habits.find((h) => h.id === detailId)) !== 'dejar';
+    if (!reason || (asksPct && precPct == null)) return;
     const d = new Date();
     if (precDate) {
       const [y, m, day] = precDate.split('-').map(Number);
       d.setFullYear(y, m - 1, day);
     }
-    const item = { id: newId(), at: d.toISOString(), reason, pct: precPct };
+    const item = { id: newId(), at: d.toISOString(), reason, ...(asksPct && { pct: precPct }) };
     setHabits((h) => h.map((x) => (
       x.id === detailId
         ? { ...x, precedents: sortPrecedents([...precedentsOf(x), item]) }
         : x
     )));
+    setNow(Date.now()); // or the slip is ahead of the clock until the next tick
     closePrecedent();
   };
-  const removePrecedent = (id) =>
+  const removePrecedent = (id) => {
+    if (!window.confirm(t('habits.precedentDeleteConfirm'))) return;
     setHabits((h) => h.map((x) => (
       x.id === detailId
         ? { ...x, precedents: precedentsOf(x).filter((p) => p.id !== id) }
         : x
     )));
+  };
 
   // A habit deleted from elsewhere shouldn't leave a stale detail open.
   useEffect(() => {
@@ -367,8 +382,9 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
 
   const renderCard = (hb) => {
     const since = new Date(hb.since).getTime();
-    const streak = kindOf(hb) === 'dejar' && !Number.isNaN(since) ? streakOf(hb, now) : null;
-    const { days, h, m, sec } = elapsedParts(now - (streak?.start ?? (Number.isNaN(since) ? now : since)));
+    const streak = kindOf(hb) === 'dejar' && !Number.isNaN(since) ? streaksOf(hb, now) : null;
+    const best = streak?.streaks[streak.best].days;
+    const { days, h, m, sec } = elapsedParts(now - (streak?.streaks[0].from ?? (Number.isNaN(since) ? now : since)));
     const showTimer = hb.timer !== false;
     return (
       <li
@@ -385,7 +401,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
           </div>
           <span className="habito-since">
             {t('habits.since')} {fmtSince(hb.since)}
-            {streak?.best > days && <> · <b>{t('habits.best')} {streak.best} {t(streak.best === 1 ? 'habits.day' : 'habits.days')}</b></>}
+            {best > 0 && <> · <b>{t('habits.best')} {best} {t(best === 1 ? 'habits.day' : 'habits.days')}</b></>}
           </span>
         </div>
         <div className="habito-count">
@@ -516,10 +532,70 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     </div>
   );
 
+  // Dejar's detail: the counter, a bar towards the record, then every streak as
+  // a bar of its length with what ended it.
+  const renderStreakHead = (hb) => {
+    const { streaks, best, total, clean } = streaksOf(hb, now);
+    const [cur] = streaks;
+    const { days, h, m, sec } = elapsedParts(now - cur.from);
+    const live = best === 0;
+    return (
+      <div className="racha-head">
+        <div className="habito-count">
+          <span className="habito-days racha-days">{days}</span>
+          <div className="habito-countside">
+            <span className="habito-days-label">{t(days === 1 ? 'habits.day' : 'habits.days')}</span>
+            {hb.timer !== false && <span className="habito-clock">{pad(h)}:{pad(m)}:{pad(sec)}</span>}
+          </div>
+        </div>
+        <div className={`racha-goal${live ? ' live' : ''}`}>
+          <i style={{ width: `${live ? 100 : ((now - cur.from) / (streaks[best].to - streaks[best].from)) * 100}%` }} />
+        </div>
+        <div className="racha-goalrow">
+          <span>{total > 0 && `${clean} ${t('habits.of')} ${total} ${t('habits.cleanDays')}`}</span>
+          <span>{t(live ? 'habits.recordLive' : 'habits.record')} <b>{streaks[best].days}</b></span>
+        </div>
+      </div>
+    );
+  };
+  const renderStreaks = (hb) => {
+    const { streaks, best, loose } = streaksOf(hb, now);
+    const del = (p) => (
+      <button className="habito-precedent-del" onClick={() => removePrecedent(p.id)} aria-label={t('habits.delete')}>×</button>
+    );
+    return (
+      <ul className="rachas">
+        {streaks.map((s, i) => (
+          <li key={s.from} className={`racha${i === 0 ? ' cur' : ''}${i === best ? ' best' : ''}`}>
+            <div className="racha-bar">
+              <i style={{ width: `${Math.max(2, (s.days / Math.max(1, streaks[best].days)) * 82)}%` }} />
+              <b>{s.days}</b>
+            </div>
+            <div className="racha-meta">
+              <span className="racha-range">{fmtRange(s.from, i === 0 ? null : s.to, t('habits.now'))}</span>
+              {i > 0 && <p className="racha-reason">{s.slip ? s.slip.reason : t('habits.wasReset')}</p>}
+            </div>
+            {s.slip && del(s.slip)}
+          </li>
+        ))}
+        {loose.map((p) => (
+          <li key={p.id} className="racha">
+            <div className="racha-meta">
+              <span className="racha-range">{fmtPrecedent(p.at)}</span>
+              {p.reason && <p className="racha-reason">{p.reason}</p>}
+            </div>
+            {del(p)}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   const detail = detailId != null ? habits.find((h) => h.id === detailId) : null;
   if (detail) {
     const editing = editId === detail.id;
     const precedents = precedentsOf(detail);
+    const quitting = kindOf(detail) === 'dejar';
     const note = (detail.note ?? '').trim();
     const precDay = precDate ?? today;
     const gear = editing ? null : (
@@ -546,6 +622,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
       <SubPage title={detail.name} onBack={closeDetail} headerRight={gear}>
         {editing ? renderEditForm() : (
           <div className="habito-detail">
+            {quitting && renderStreakHead(detail)}
             {note && <p className="habito-note-view">{note}</p>}
             {precId === detail.id ? (
               <div className="cards-panel habito-precedent-form">
@@ -559,7 +636,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                   autoFocus
                   maxLength={500}
                 />
-                <WeightRuler
+                {!quitting && <WeightRuler
                   value={precPct}
                   onChange={setPrecPct}
                   min={0}
@@ -571,25 +648,25 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                   unit="%"
                   label={t('habits.precedentPct')}
                   required
-                />
+                />}
                 {dateChip({ value: precDay, onChange: setPrecDate, label: t('habits.precedentDate') })}
                 <div className="cards-panel-actions">
                   <button className="cards-secondary-btn" onClick={closePrecedent}>{t('cards.cancel')}</button>
                   <button
                     className="cards-primary-btn"
                     onClick={addPrecedent}
-                    disabled={precDay > today || !precReason.trim() || precPct == null}
+                    disabled={precDay > today || !precReason.trim() || (!quitting && precPct == null)}
                   >
                     {t('body.save')}
                   </button>
                 </div>
               </div>
             ) : (
-              <button className="habito-precedent-btn" onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
+              <button className={`habito-precedent-btn${quitting ? ' habito-precedent-btn--line' : ''}`} onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
                 {t('habits.addPrecedent')}
               </button>
             )}
-            {precedents.length > 0 && (
+            {quitting ? renderStreaks(detail) : precedents.length > 0 && (
               <div className="habito-precedents">
                 <div className="habito-precedents-head">
                   <span>{t('habits.precedents')}</span>

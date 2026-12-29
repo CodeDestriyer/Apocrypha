@@ -3335,6 +3335,33 @@ body {
 .habito-precedent-btn:hover { filter: brightness(1.08); }
 .habito-precedent-btn:active { filter: brightness(0.92); }
 .habito-precedent-btn:disabled { opacity: 0.45; cursor: default; }
+/* Dejar's detail: outlined, the counter is what should stand out. */
+.habito-precedent-btn--line { align-self: stretch; background: transparent; color: var(--wine); }
+.habito-precedent-btn--line:hover { background: rgba(74, 21, 11, 0.06); filter: none; }
+.racha-days, .desktop-content .racha-days { font-size: 76px; }
+.racha-head .habito-count { margin: 0 0 18px; }
+.racha-goal { height: 10px; border-radius: 5px; background: #f0e3da; overflow: hidden; }
+.racha-goal i { display: block; height: 100%; border-radius: 5px; background: var(--wine); }
+.racha-goal.live i { background: #A8501C; }
+.racha-goalrow {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 12px;
+  margin-top: 7px; font-size: 13px; color: var(--text-dim);
+}
+.racha-goalrow b { font-family: 'Cinzel', serif; font-size: 17px; color: var(--ink); }
+.rachas { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; text-align: left; }
+.racha { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
+.racha-bar { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; }
+.racha-bar i { height: 16px; border-radius: 0 4px 4px 0; background: #cdbfb4; }
+.racha.cur .racha-bar i { background: var(--wine); }
+.racha.best .racha-bar i { background: #A8501C; }
+.racha-bar b { font-family: 'Cinzel', serif; font-size: 17px; color: var(--ink); }
+.racha-meta { grid-column: 1; margin-top: 4px; }
+.racha-range { font-size: 12px; color: var(--text-dim); }
+.racha-reason {
+  margin: 1px 0 0; font-family: 'EB Garamond', serif; font-size: 17px; line-height: 1.3;
+  color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.racha .habito-precedent-del { grid-column: 2; align-self: center; height: 36px; }
 .habito-precedents { display: flex; flex-direction: column; gap: 8px; }
 .habito-precedents-head {
   display: flex; align-items: center; gap: 8px;

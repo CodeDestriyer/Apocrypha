@@ -9,20 +9,38 @@ export const sortPrecedents = (list) => [...list].sort((a, b) => (a.at < b.at ? 
 const DAY_MS = 86400000;
 const ms = (iso) => new Date(iso).getTime();
 
-// Dejar: each precedent ends a streak and starts the next. `start` (ms) is when
-// the current one began, `best` the longest in whole days, counting the runs
-// closed by a reset (`habit.runs` = [{ since, until }]).
-export function streakOf(habit, now) {
-  const slips = precedentsOf(habit).map((p) => ms(p.at));
+// Dejar: each precedent ends a streak and starts the next; so does a reset
+// (`habit.runs` = [{ since, until }]). Newest first:
+//   streaks [{ from, to (ms), days, slip? }] — slip = the precedent that ended it
+//   best    index of the longest one
+//   total / clean  days elapsed / of them without a precedent
+//   loose   precedents outside every run (e.g. older than the start date)
+export function streaksOf(habit, now) {
+  const slips = sortPrecedents(precedentsOf(habit));
   const runs = [...(habit.runs ?? []).map((r) => [ms(r.since), ms(r.until)]), [ms(habit.since), now]];
-  let start = now, longest = 0;
-  for (const [from, to] of runs) {
-    start = from;
-    for (const at of slips.filter((x) => x > from && x <= to).sort((a, b) => a - b)) {
-      longest = Math.max(longest, at - start);
-      start = at;
+  const streaks = [], used = new Set();
+  let total = 0;
+  const push = (from, to, slip) =>
+    streaks.unshift({ from, to, days: Math.max(0, Math.floor((to - from) / DAY_MS)), slip });
+  for (const [since, until] of runs) {
+    let from = since;
+    for (const p of slips) {
+      const at = ms(p.at);
+      if (used.has(p.id) || !(at > since && at <= until)) continue;
+      used.add(p.id);
+      push(from, at, p);
+      from = at;
     }
-    longest = Math.max(longest, to - start);
+    push(from, until);
+    total += until - since;
   }
-  return { start, best: Math.floor(longest / DAY_MS) };
+  let best = 0;
+  streaks.forEach((s, i) => { if (s.to - s.from > streaks[best].to - streaks[best].from) best = i; });
+  total = Math.floor(total / DAY_MS);
+  const slipDays = new Set(slips.filter((p) => used.has(p.id)).map((p) => new Date(p.at).toDateString())).size;
+  return {
+    streaks, best, total,
+    clean: Math.max(0, total - slipDays),
+    loose: slips.filter((p) => !used.has(p.id)).reverse(),
+  };
 }
