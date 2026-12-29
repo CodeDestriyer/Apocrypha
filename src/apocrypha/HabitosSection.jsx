@@ -390,7 +390,6 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
             </span>
             <span className="habito-name">{hb.name}</span>
           </div>
-          <span className="habito-since">{t('habits.since')} {fmtSince(hb.since)}</span>
         </div>
         <div className="habito-count">
           <span className="habito-days">{days}</span>
