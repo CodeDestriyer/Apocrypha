@@ -4,8 +4,8 @@
 // the Tareas set (square/triangle/circle/star) and chosen to fit their meaning:
 // a diamond for Nutrición, an hourglass (rest/time) for Descanso, a four-point
 // spark for Eventos. Otros is the catch-all: unmarked habits group under it too.
-// These belong to the Dejar page; `type: 'tareas'` isn't a mark but what puts a
-// habit on the Hacer page (see habitTasks.js).
+// Eventos lives on the Hacer page, the rest on Dejar. `type: 'tareas'` isn't a
+// mark: it's a Hacer habit handed out daily (see habitTasks.js).
 export const HABIT_TYPES = {
   nutricion: { shape: 'diamond',   color: '#3aa06a', labelKey: 'habits.mark.nutricion' },
   descanso:  { shape: 'hourglass', color: '#7b5cc4', labelKey: 'habits.mark.descanso' },
@@ -13,7 +13,8 @@ export const HABIT_TYPES = {
   otros:     { shape: 'diamond',   color: '#8a7d63', labelKey: 'habits.mark.otros' },
 };
 
-export const HABIT_TYPE_ORDER = ['nutricion', 'descanso', 'evento', 'otros'];
+// Dejar's marks.
+export const HABIT_TYPE_ORDER = ['nutricion', 'descanso', 'otros'];
 
 // A habit's mark is optional: an unknown/absent type reads as "no mark".
 export const habitTypeOf = (habit) => (HABIT_TYPES[habit?.type] ? habit.type : null);

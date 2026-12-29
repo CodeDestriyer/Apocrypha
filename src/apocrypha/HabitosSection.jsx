@@ -28,8 +28,9 @@ const elapsedParts = (ms) => {
   };
 };
 const PAGES = ['dejar', 'hacer'];
-const kindOf = (h) => (isTaskHabit(h) ? 'hacer' : 'dejar');
-// Folder: the mark on Dejar (unmarked → Otros), the task type on Hacer.
+const kindOf = (h) => (isTaskHabit(h) || h?.type === 'evento' ? 'hacer' : 'dejar');
+const DO_TYPES = { ...TASK_TYPES, evento: HABIT_TYPES.evento };
+// Folder: the mark (unmarked → Otros), or the task type of a daily habit.
 const groupOf = (h) => (isTaskHabit(h) ? habitTaskType(h) : habitTypeOf(h) ?? 'otros');
 const arr = (v) => (Array.isArray(v) ? v : []);
 const pad = (n) => String(n).padStart(2, '0');
@@ -47,9 +48,10 @@ const fmtPrecedent = (iso) => {
 // "Ascesis" (Plan › Ascesis), two pages (phone swipes, desktop has tabs):
 // - Dejar: quit-counters, counting up live from the moment you started (or last
 //   relapsed); a relapse resets the clock. An optional mark (Nutrición /
-//   Descanso / Eventos / Otros) groups and colours the list.
+//   Descanso / Otros) groups and colours the list.
 // - Hacer (`type: 'tareas'`): handed out daily as tasks of their `taskType`
-//   (habitTasks.js), counting days done out of days handed out.
+//   (habitTasks.js), counting days done out of days handed out. Eventos live
+//   here too, but only count days like Dejar.
 // A habit is
 // { id, name, since, type?, taskType?, taskUntil?, log?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct } (pct = how much
@@ -121,9 +123,10 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     const name = draft.trim();
     if (!name) return;
     const nowISO = new Date().toISOString();
+    const event = draftType === 'evento';
     const kind = adding === 'hacer'
-      ? { type: 'tareas', taskType: draftTaskType }
-      : { type: habitTypeOf({ type: draftType }) };
+      ? (event ? { type: 'evento' } : { type: 'tareas', taskType: draftTaskType })
+      : { type: event ? null : habitTypeOf({ type: draftType }) };
     const item = { id: newId(), name, ...kind, note: draftNote.trim(), created_at: nowISO };
     if (showPending) {
       update((curr) => ({ habits_pending: [item, ...arr(curr.habits_pending)] }));
@@ -209,12 +212,13 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     setEditTimer(hb.timer !== false);
     setEditNote(hb.note ?? '');
   };
+  const editKind = kindOf({ type: editType });
   const saveEdit = () => {
     const name = editText.trim();
     if (!name) return;
     const taskType = editType === 'tareas' ? { taskType: editTaskType } : {};
     update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, timer: editTimer, note: editNote.trim() }));
-    setPage(editType === 'tareas' ? 1 : 0);
+    setPage(PAGES.indexOf(editKind));
     setEditId(null);
   };
   const cancelEdit = () => setEditId(null);
@@ -278,20 +282,22 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     </div>
   );
 
-  // Which Tareas type a Hacer habit's daily task gets.
-  const taskTypePicker = (selected, onPick) => (
+  // Hacer: the Tareas type of the daily task, or Eventos (no task).
+  const doPicker = (selected, onPick) => (
     <div className="tareas-type-picker">
-      {TYPE_ORDER.map((tp) => (
+      {[...TYPE_ORDER, 'evento'].map((tp) => (
         <button
           key={tp}
           className={`tareas-type-chip ${selected === tp ? 'active' : ''}`}
-          style={{ '--type-color': TASK_TYPES[tp].color }}
+          style={{ '--type-color': DO_TYPES[tp].color }}
           onClick={() => onPick(tp)}
           aria-pressed={selected === tp}
-          aria-label={t(TASK_TYPES[tp].labelKey)}
+          aria-label={t(DO_TYPES[tp].labelKey)}
         >
-          <TaskShape type={tp} done={selected === tp} size={22} />
-          <span className="tareas-type-chip-label">{t(TASK_TYPES[tp].labelKey)}</span>
+          {tp === 'evento'
+            ? <HabitShape type={tp} filled={selected === tp} size={22} />
+            : <TaskShape type={tp} done={selected === tp} size={22} />}
+          <span className="tareas-type-chip-label">{t(DO_TYPES[tp].labelKey)}</span>
         </button>
       ))}
     </div>
@@ -381,16 +387,19 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         className="cards-field-input"
         value={editText}
         autoFocus
-        placeholder={t(editType === 'tareas' ? 'habits.placeholderHacer' : 'habits.placeholder')}
+        placeholder={t(editKind === 'hacer' ? 'habits.placeholderHacer' : 'habits.placeholder')}
         onChange={(e) => setEditText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') cancelEdit(); }}
         maxLength={60}
       />
-      {switcher(editType === 'tareas' ? 'hacer' : 'dejar', (k) => {
-        if (k !== (editType === 'tareas' ? 'hacer' : 'dejar')) setEditType(k === 'hacer' ? 'tareas' : null);
+      {switcher(editKind, (k) => {
+        if (k !== editKind) setEditType(k === 'hacer' ? 'tareas' : null);
       })}
-      {editType === 'tareas'
-        ? taskTypePicker(editTaskType, setEditTaskType)
+      {editKind === 'hacer'
+        ? doPicker(editType === 'evento' ? 'evento' : editTaskType, (tp) => {
+          setEditType(tp === 'evento' ? 'evento' : 'tareas');
+          if (tp !== 'evento') setEditTaskType(tp);
+        })
         : markPicker(editType, setEditType)}
       <textarea
         className="cards-field-input habito-note"
@@ -437,7 +446,10 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         maxLength={60}
       />
       {adding === 'hacer'
-        ? taskTypePicker(draftTaskType, setDraftTaskType)
+        ? doPicker(draftType === 'evento' ? 'evento' : draftTaskType, (tp) => {
+          setDraftType(tp === 'evento' ? 'evento' : null);
+          if (tp !== 'evento') setDraftTaskType(tp);
+        })
         : markPicker(draftType, setDraftType)}
       <textarea
         className="cards-field-input habito-note"
@@ -596,7 +608,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                 <div className="habito-pend-main">
                   <div className="habito-nameline">
                     <span className="habito-nameicon">
-                      {kind === 'hacer'
+                      {isTaskHabit(p)
                         ? <TaskShape type={habitTaskType(p)} done size={18} />
                         : <HabitShape type={groupOf(p)} size={18} />}
                     </span>
@@ -628,14 +640,14 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
 
   const renderPage = (kind) => {
     const doing = kind === 'hacer';
-    const defs = doing ? TASK_TYPES : HABIT_TYPES;
+    const defs = doing ? DO_TYPES : HABIT_TYPES;
     const list = habits.filter((h) => kindOf(h) === kind);
-    const groups = (doing ? TYPE_ORDER : HABIT_TYPE_ORDER)
+    const groups = (doing ? [...TYPE_ORDER, 'evento'] : HABIT_TYPE_ORDER)
       .map((tp) => ({ type: tp, items: list.filter((h) => groupOf(h) === tp) }))
       .filter((g) => g.items.length);
     // Nothing but Otros: no folder heading.
     const flat = groups.length === 1 && groups[0].type === 'otros';
-    const card = doing ? renderDoCard : renderCard;
+    const card = (h) => (isTaskHabit(h) ? renderDoCard(h) : renderCard(h));
     const queued = pending.filter((p) => kindOf(p) === kind).length;
     return (
       <div className="habitos">

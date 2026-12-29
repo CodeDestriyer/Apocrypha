@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { TASK_TYPES, DEFAULT_TYPE, todayISO, localISO, shiftISO, taskDay } from './taskTypes.jsx';
 
-// Ascesis on the Hacer page (`type: 'tareas'`) are daily to-dos: each one is put on
+// Daily ascesis of the Hacer page (`type: 'tareas'`) are daily to-dos: each one is put on
 // today's and tomorrow's Tareas list as an ordinary task linked back by `habitId`.
 // `habit.taskUntil` is the last day already handed out, so a task deleted in
 // Tareas isn't put back. Task ids derive from habit + day, so two devices
