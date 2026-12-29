@@ -237,11 +237,13 @@ Money helpers shared with Finanzas live in `money.js`.
 ## Ascesis (Plan › Ascesis)
 
 `HabitosSection.jsx`, two pages like Finanzas (`SwipePages` on the phone, tabs
-on desktop). **Dejar**: quit-counters grouped by mark. **Hacer**: `type: 'evento'`
+on desktop). **Dejar**: quit-counters grouped by mark; a
+precedente restarts the counter (`streakOf` in `precedents.js`, derived — nothing
+is overwritten). Reiniciar closes the run into `habit.runs`. **Hacer**: `type: 'evento'`
 (plain day counters, no tasks) and `type: 'tareas'`. The latter are
 handed out daily as tasks (`habitTasks.js`); each day's result is kept in
 `habit.log` (`{ day: 0|1 }`, derived from the tasks, survives their deletion)
-and shown as "done de handed out" since `since`. Pendientes lists only the
+and shown as "done de days" (unopened days count as not done). Pendientes lists only the
 current page's queue.
 
 ## Unsent profile edits

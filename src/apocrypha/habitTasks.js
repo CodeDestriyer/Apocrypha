@@ -30,11 +30,16 @@ function foldLog(h, tasks) {
   return next === log ? h.log : next;
 }
 
-// Days done out of days handed out, from the start (or last reset) to today.
+// Days done out of all days up to today, from the start (or last reset) or the
+// first day handed out, whichever is later. Days the app wasn't opened count as
+// not done.
 export function habitScore(h, tasks, today) {
   const since = localISO(new Date(h.since));
-  const days = Object.entries(foldLog(h, tasks) ?? {}).filter(([d]) => d >= since && d <= today);
-  return { done: days.filter(([, v]) => v).length, total: days.length };
+  const log = foldLog(h, tasks) ?? {};
+  const days = Object.keys(log).filter((d) => d >= since && d <= today).sort();
+  if (!days.length) return { done: 0, total: 0 };
+  const total = Math.round((new Date(today) - new Date(days[0])) / 86400000) + 1;
+  return { done: days.filter((d) => log[d]).length, total };
 }
 export const habitTaskOn = (h, tasks, day) => tasks.find((x) => x.id === habitTaskId(h.id, day));
 

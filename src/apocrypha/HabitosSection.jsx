@@ -7,7 +7,7 @@ import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitT
 import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape, localISO } from './taskTypes.jsx';
 import { habitPatch, habitTaskType, habitTaskOn, habitScore, isTaskHabit } from './habitTasks.js';
 import SwipePages from './SwipePages.jsx';
-import { precedentsOf, sortPrecedents } from './precedents.js';
+import { precedentsOf, sortPrecedents, streakOf } from './precedents.js';
 import { childDropIndex } from './noteTree.js';
 import { useStoredState } from '../drafts.js';
 
@@ -26,6 +26,14 @@ const elapsedParts = (ms) => {
     m: Math.floor((s % 3600) / 60),
     sec: s % 60,
   };
+};
+// `iso` moved to another local day, keeping its time of day; never in the future.
+const sinceOn = (day, iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) d.setTime(Date.now());
+  const [y, m, dd] = day.split('-').map(Number);
+  d.setFullYear(y, m - 1, dd);
+  return new Date(Math.min(d.getTime(), Date.now())).toISOString();
 };
 const PAGES = ['dejar', 'hacer'];
 const kindOf = (h) => (isTaskHabit(h) || h?.type === 'evento' ? 'hacer' : 'dejar');
@@ -46,14 +54,14 @@ const fmtPrecedent = (iso) => {
 };
 
 // "Ascesis" (Plan › Ascesis), two pages (phone swipes, desktop has tabs):
-// - Dejar: quit-counters, counting up live from the moment you started (or last
-//   relapsed); a relapse resets the clock. An optional mark (Nutrición /
+// - Dejar: quit-counters, counting up live from the moment you started or the
+//   last precedente, whichever is later. An optional mark (Nutrición /
 //   Descanso / Otros) groups and colours the list.
 // - Hacer (`type: 'tareas'`): handed out daily as tasks of their `taskType`
 //   (habitTasks.js), counting days done out of days handed out. Eventos live
 //   here too, but only count days like Dejar.
 // A habit is
-// { id, name, since, type?, taskType?, taskUntil?, log?, precedents?, created_at } on
+// { id, name, since, type?, taskType?, taskUntil?, log?, runs?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct } (pct = how much
 // of the day's ascesis got done anyway, 0–100).
 // Pendientes (profile.habits_pending, listed per page) are ascesis queued for later — no clock
@@ -87,6 +95,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   const [editType, setEditType] = useStoredState(formKey('editType'), null);
   const [editTaskType, setEditTaskType] = useStoredState(formKey('editTaskType'), DEFAULT_TYPE);
   const [editTimer, setEditTimer] = useStoredState(formKey('editTimer'), true);
+  const [editSince, setEditSince] = useStoredState(formKey('editSince'), null); // YYYY-MM-DD; null = untouched
   const [editNote, setEditNote] = useStoredState(formKey('editNote'), '');
   const [menuId, setMenuId] = useState(null);
   const [precId, setPrecId] = useStoredState(formKey('precId'), null); // habit the precedente form belongs to
@@ -194,7 +203,11 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   const reset = (id) => {
     setMenuId(null);
     if (!window.confirm(t('habits.resetConfirm'))) return;
-    setHabits((h) => h.map((x) => (x.id === id ? { ...x, since: new Date().toISOString() } : x)));
+    const nowISO = new Date().toISOString();
+    setHabits((h) => h.map((x) => (x.id === id
+      ? { ...x, since: nowISO, runs: [...arr(x.runs), { since: x.since, until: nowISO }] }
+      : x)));
+    setEditSince(null);
   };
   const remove = (id) => {
     setMenuId(null);
@@ -211,13 +224,15 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     setEditTaskType(habitTaskType(hb));
     setEditTimer(hb.timer !== false);
     setEditNote(hb.note ?? '');
+    setEditSince(null);
   };
   const editKind = kindOf({ type: editType });
   const saveEdit = () => {
     const name = editText.trim();
     if (!name) return;
     const taskType = editType === 'tareas' ? { taskType: editTaskType } : {};
-    update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, timer: editTimer, note: editNote.trim() }));
+    const since = editSince ? { since: sinceOn(editSince, habits.find((h) => h.id === editId)?.since) } : {};
+    update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, ...since, timer: editTimer, note: editNote.trim() }));
     setPage(PAGES.indexOf(editKind));
     setEditId(null);
   };
@@ -233,8 +248,8 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   // ---- Detail view (click a card) ----------------------------------------
   const openDetail = (hb) => { setMenuId(null); setEditId(null); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
-  // A "precedente" marks a day (today by default) as a slip — logged, but the counter keeps running
-  // (unlike reset, which zeroes the clock).
+  // A "precedente" marks a day (today by default) as a slip. On Dejar it restarts
+  // the counter (streakOf); elsewhere it's only logged.
   const addPrecedent = () => {
     const reason = precReason.trim();
     if (!reason || precPct == null) return;
@@ -352,7 +367,8 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
 
   const renderCard = (hb) => {
     const since = new Date(hb.since).getTime();
-    const { days, h, m, sec } = elapsedParts(now - (Number.isNaN(since) ? now : since));
+    const streak = kindOf(hb) === 'dejar' && !Number.isNaN(since) ? streakOf(hb, now) : null;
+    const { days, h, m, sec } = elapsedParts(now - (streak?.start ?? (Number.isNaN(since) ? now : since)));
     const showTimer = hb.timer !== false;
     return (
       <li
@@ -367,7 +383,10 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
             </span>
             <span className="habito-name">{hb.name}</span>
           </div>
-          <span className="habito-since">{t('habits.since')} {fmtSince(hb.since)}</span>
+          <span className="habito-since">
+            {t('habits.since')} {fmtSince(hb.since)}
+            {streak?.best > days && <> · <b>{t('habits.best')} {streak.best} {t(streak.best === 1 ? 'habits.day' : 'habits.days')}</b></>}
+          </span>
         </div>
         <div className="habito-count">
           <span className="habito-days">{days}</span>
@@ -379,6 +398,27 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
       </li>
     );
   };
+
+  const dateChip = ({ value, onChange, label, prefix = '' }) => (
+    <label
+      className="peso-datechip"
+      onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
+    >
+      <svg className="peso-datechip-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4.5" width="18" height="16.5" rx="2"/>
+        <path d="M3 9h18M8 2.5v4M16 2.5v4"/>
+      </svg>
+      <span className="peso-datechip-text">{prefix}{value === today ? t('weight.today') : fmtSince(`${value}T12:00`)}</span>
+      <input
+        className="peso-datechip-input"
+        type="date"
+        value={value}
+        max={today}
+        onChange={(e) => onChange(e.target.value || null)}
+        aria-label={label}
+      />
+    </label>
+  );
 
   // The name/mark/note/timer editor, shown inside the detail view.
   const renderEditForm = () => (
@@ -409,6 +449,12 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         rows={5}
         maxLength={2000}
       />
+      {dateChip({
+        value: editSince ?? localISO(new Date(habits.find((h) => h.id === editId)?.since ?? now)),
+        onChange: setEditSince,
+        label: t('habits.startDate'),
+        prefix: `${t('habits.since')} `,
+      })}
       <div className="habito-edit-opts">
         {editType !== 'tareas' && (
           <button
@@ -426,7 +472,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
       </div>
       <div className="cards-panel-actions">
         <button className="cards-secondary-btn" onClick={cancelEdit}>{t('cards.cancel')}</button>
-        <button className="cards-primary-btn" onClick={saveEdit} disabled={!editText.trim()}>{t('body.save')}</button>
+        <button className="cards-primary-btn" onClick={saveEdit} disabled={!editText.trim() || editSince > today}>{t('body.save')}</button>
       </div>
     </div>
   );
@@ -526,24 +572,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                   label={t('habits.precedentPct')}
                   required
                 />
-                <label
-                  className="peso-datechip"
-                  onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
-                >
-                  <svg className="peso-datechip-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="4.5" width="18" height="16.5" rx="2"/>
-                    <path d="M3 9h18M8 2.5v4M16 2.5v4"/>
-                  </svg>
-                  <span className="peso-datechip-text">{precDay === today ? t('weight.today') : fmtSince(`${precDay}T12:00`)}</span>
-                  <input
-                    className="peso-datechip-input"
-                    type="date"
-                    value={precDay}
-                    max={today}
-                    onChange={(e) => setPrecDate(e.target.value || null)}
-                    aria-label={t('habits.precedentDate')}
-                  />
-                </label>
+                {dateChip({ value: precDay, onChange: setPrecDate, label: t('habits.precedentDate') })}
                 <div className="cards-panel-actions">
                   <button className="cards-secondary-btn" onClick={closePrecedent}>{t('cards.cancel')}</button>
                   <button
