@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Vterminal from './Vterminal.jsx';
 import CharacterPage from './apocrypha/CharacterPage.jsx';
 import Landing from './varkanis/Landing.jsx';
 import { ProfileProvider, useProfile } from './ProfileContext.jsx';
@@ -301,7 +302,21 @@ function DesktopSidebar({ view, setView }) {
   );
 }
 
+const isVterminalHash = () => window.location.hash.toLowerCase() === '#vterminal';
+
 export default function App() {
+  const [vterminal, setVterminal] = useState(isVterminalHash);
+  useEffect(() => {
+    const onHash = () => {
+      const next = isVterminalHash();
+      // The profile provider is about to unmount: push its debounced save first.
+      if (next) window.dispatchEvent(new Event('lr:flush-save'));
+      setVterminal(next);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  if (vterminal) return <Vterminal />;
   return (
     <StringsProvider>
       <ProfileProvider>
