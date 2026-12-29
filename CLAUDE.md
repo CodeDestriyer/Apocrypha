@@ -251,7 +251,7 @@ is overwritten). Reiniciar closes the run into `habit.runs`. **Hacer**: `type: '
 (plain day counters, no tasks) and `type: 'tareas'`. The latter are
 handed out daily as tasks (`habitTasks.js`); each day's result is kept in
 `habit.log` (`{ day: 0|1 }`, derived from the tasks, survives their deletion)
-and shown as "done de days" (unopened days count as not done). Pendientes lists only the
+and the card shows the count of days done. Pendientes lists only the
 current page's queue.
 
 ## Unsent profile edits

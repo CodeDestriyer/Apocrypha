@@ -188,7 +188,6 @@ const DICT = {
   'habits.hacer': 'Hacer',
   'habits.placeholder': '¿Qué quieres dejar?',
   'habits.placeholderHacer': '¿Qué quieres hacer?',
-  'habits.of': 'de',
   'habits.doneToday': 'Hecho hoy',
   'habits.add': 'Añadir',
   'habits.since': 'desde',

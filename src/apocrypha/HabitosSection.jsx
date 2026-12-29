@@ -5,7 +5,7 @@ import SubPage from './SubPage.jsx';
 import WeightRuler from './WeightRuler.jsx';
 import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitTypes.jsx';
 import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape, localISO } from './taskTypes.jsx';
-import { habitPatch, habitTaskType, habitTaskOn, habitScore, isTaskHabit } from './habitTasks.js';
+import { habitPatch, habitTaskType, habitTaskOn, habitDaysDone, isTaskHabit } from './habitTasks.js';
 import SwipePages from './SwipePages.jsx';
 import { precedentsOf, sortPrecedents, streaksOf } from './precedents.js';
 import { childDropIndex } from './noteTree.js';
@@ -58,7 +58,7 @@ const fmtPrecedent = (iso) => {
 //   last precedente, whichever is later. An optional mark (Nutrición /
 //   Descanso / Otros) groups and colours the list.
 // - Hacer (`type: 'tareas'`): handed out daily as tasks of their `taskType`
-//   (habitTasks.js), counting days done out of days handed out. Eventos live
+//   (habitTasks.js), counting days done. Eventos live
 //   here too, but only count days like Dejar.
 // A habit is
 // { id, name, since, type?, taskType?, taskUntil?, log?, runs?, precedents?, created_at } on
@@ -350,7 +350,6 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
 
   const renderDoCard = (hb) => {
     const task = habitTaskOn(hb, tasks, today);
-    const { done, total } = habitScore(hb, tasks, today);
     return (
       <li key={hb.id} className="habito-do" onClick={() => openDetail(hb)}>
         <button
@@ -365,8 +364,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         </button>
         <span className="habito-name">{hb.name}</span>
         <div className="habito-do-score">
-          <span className="habito-do-done">{done}</span>
-          <span className="habito-days-label">{t('habits.of')} {total}</span>
+          <span className="habito-do-done">{habitDaysDone(hb, tasks, today)}</span>
         </div>
       </li>
     );
