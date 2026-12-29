@@ -3431,9 +3431,11 @@ body {
   background: var(--gold-dim); opacity: 0.45; transition: opacity 0.2s, background 0.2s;
 }
 .swipe-dot.is-active::before { background: var(--wine); opacity: 1; }
-.finanzas-tabs { margin-bottom: 14px; }
+.finanzas-tabs, .habitos-tabs { margin-bottom: 14px; }
 .finanzas-tabs .cstats-tab:not(.is-active):hover { background: rgba(31, 78, 140, 0.07); }
 .finanzas-tabs .cstats-tab.is-active { background: #1F4E8C; }
+.habitos-tabs .cstats-tab:not(.is-active):hover { background: rgba(168, 80, 28, 0.08); }
+.habitos-tabs .cstats-tab.is-active { background: #A8501C; }
 
 /* Add / edit form: name + amount field with a trailing € marker. */
 .finanzas-form { display: flex; flex-direction: column; gap: 10px; }

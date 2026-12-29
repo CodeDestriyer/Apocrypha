@@ -304,7 +304,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   );
 
   const switcher = (selected, onPick) => (
-    <div className="cstats-tabs finanzas-tabs" role="tablist">
+    <div className="cstats-tabs habitos-tabs" role="tablist">
       {PAGES.map((k) => (
         <button
           key={k}
