@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
@@ -46,17 +46,6 @@ const fmtSince = (iso) => {
   try {
     return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch { return iso; }
-};
-// "25 oct – 16 dic"; the year only when it isn't this one. `to` null = today.
-const fmtRange = (from, to, nowLabel) => {
-  const year = new Date().getFullYear();
-  const f = (ms) => {
-    const d = new Date(ms);
-    return d.toLocaleDateString('es-ES', {
-      day: 'numeric', month: 'short', ...(d.getFullYear() !== year && { year: 'numeric' }),
-    });
-  };
-  return `${f(from)} – ${to == null ? nowLabel : f(to)}`;
 };
 const fmtPrecedent = (iso) => {
   try {
@@ -111,6 +100,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   const [menuId, setMenuId] = useState(null);
   const [precId, setPrecId] = useStoredState(formKey('precId'), null); // habit the precedente form belongs to
   const [detailId, setDetailId] = useState(editId ?? precId); // habit open in its full-screen detail
+  const [slipId, setSlipId] = useState(null); // precedente shown under Dejar's line
   const [precDate, setPrecDate] = useStoredState(formKey('precDate'), null); // YYYY-MM-DD; null = today
   const [precReason, setPrecReason] = useStoredState(formKey('precReason'), '');
   const [precPct, setPrecPct] = useStoredState(formKey('precPct'), null); // null until the ruler is touched
@@ -257,7 +247,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   };
 
   // ---- Detail view (click a card) ----------------------------------------
-  const openDetail = (hb) => { setMenuId(null); setEditId(null); setDetailId(hb.id); };
+  const openDetail = (hb) => { setMenuId(null); setEditId(null); setSlipId(null); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
   // A "precedente" marks a day (today by default) as a slip. On Dejar it restarts
   // the counter (streaksOf); elsewhere it's only logged.
@@ -270,6 +260,9 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
       const [y, m, day] = precDate.split('-').map(Number);
       d.setFullYear(y, m - 1, day);
     }
+    // On the starting day itself, a slip still comes after the start.
+    const since = new Date(habits.find((h) => h.id === detailId)?.since);
+    if (d < since && localISO(d) === localISO(since)) d.setTime(since.getTime() + 1000);
     const item = { id: newId(), at: d.toISOString(), reason, ...(asksPct && { pct: precPct }) };
     setHabits((h) => h.map((x) => (
       x.id === detailId
@@ -382,9 +375,8 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
 
   const renderCard = (hb) => {
     const since = new Date(hb.since).getTime();
-    const streak = kindOf(hb) === 'dejar' && !Number.isNaN(since) ? streaksOf(hb, now) : null;
-    const best = streak?.streaks[streak.best].days;
-    const { days, h, m, sec } = elapsedParts(now - (streak?.streaks[0].from ?? (Number.isNaN(since) ? now : since)));
+    const from = kindOf(hb) === 'dejar' ? streaksOf(hb, now).at(-1).from : since;
+    const { days, h, m, sec } = elapsedParts(now - (Number.isNaN(from) ? now : from));
     const showTimer = hb.timer !== false;
     return (
       <li
@@ -399,10 +391,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
             </span>
             <span className="habito-name">{hb.name}</span>
           </div>
-          <span className="habito-since">
-            {t('habits.since')} {fmtSince(hb.since)}
-            {best > 0 && <> · <b>{t('habits.best')} {best} {t(best === 1 ? 'habits.day' : 'habits.days')}</b></>}
-          </span>
+          <span className="habito-since">{t('habits.since')} {fmtSince(hb.since)}</span>
         </div>
         <div className="habito-count">
           <span className="habito-days">{days}</span>
@@ -415,7 +404,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     );
   };
 
-  const dateChip = ({ value, onChange, label, prefix = '' }) => (
+  const dateChip = ({ value, onChange, label, min, prefix = '' }) => (
     <label
       className="peso-datechip"
       onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
@@ -429,6 +418,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         className="peso-datechip-input"
         type="date"
         value={value}
+        min={min}
         max={today}
         onChange={(e) => onChange(e.target.value || null)}
         aria-label={label}
@@ -532,62 +522,44 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     </div>
   );
 
-  // Dejar's detail: the counter, a bar towards the record, then every streak as
-  // a bar of its length with what ended it.
-  const renderStreakHead = (hb) => {
-    const { streaks, best, total, clean } = streaksOf(hb, now);
-    const [cur] = streaks;
-    const { days, h, m, sec } = elapsedParts(now - cur.from);
-    const live = best === 0;
+  // Dejar's detail: name · days, and the whole path as one line — a segment per
+  // streak, a dot per precedente. Tapping a dot shows it.
+  const renderPath = (hb) => {
+    const streaks = streaksOf(hb, now);
+    const cur = streaks[streaks.length - 1];
+    const span = Math.max(1, cur.to - streaks[0].from);
+    const open = streaks.find((s) => s.slip && s.slip.id === slipId)?.slip;
     return (
-      <div className="racha-head">
-        <div className="habito-count">
-          <span className="habito-days racha-days">{days}</span>
-          <div className="habito-countside">
-            <span className="habito-days-label">{t(days === 1 ? 'habits.day' : 'habits.days')}</span>
-            {hb.timer !== false && <span className="habito-clock">{pad(h)}:{pad(m)}:{pad(sec)}</span>}
+      <>
+        <h1 className="racha-title">{hb.name} <span>·</span> <b>{cur.days}</b></h1>
+        <div className="racha-line">
+          {streaks.map((s) => (
+            <Fragment key={s.from}>
+              <div className={`racha-seg${s === cur ? ' cur' : ''}`} style={{ flexGrow: Math.max(0, s.to - s.from) }}>
+                <i />
+                {(s.to - s.from) / span > 0.08 && <span>{s.days}</span>}
+              </div>
+              {s.slip && (
+                <button
+                  className={`racha-dot${s.slip === open ? ' on' : ''}`}
+                  onClick={() => setSlipId(s.slip === open ? null : s.slip.id)}
+                  aria-pressed={s.slip === open}
+                  aria-label={fmtPrecedent(s.slip.at)}
+                />
+              )}
+            </Fragment>
+          ))}
+        </div>
+        {open && (
+          <div className="racha-slip">
+            <div>
+              <span className="habito-precedent-date">{fmtPrecedent(open.at)}</span>
+              {open.reason && <p className="habito-precedent-reason">{open.reason}</p>}
+            </div>
+            <button className="habito-precedent-del" onClick={() => removePrecedent(open.id)} aria-label={t('habits.delete')}>×</button>
           </div>
-        </div>
-        <div className={`racha-goal${live ? ' live' : ''}`}>
-          <i style={{ width: `${live ? 100 : ((now - cur.from) / (streaks[best].to - streaks[best].from)) * 100}%` }} />
-        </div>
-        <div className="racha-goalrow">
-          <span>{total > 0 && `${clean} ${t('habits.of')} ${total} ${t('habits.cleanDays')}`}</span>
-          <span>{t(live ? 'habits.recordLive' : 'habits.record')} <b>{streaks[best].days}</b></span>
-        </div>
-      </div>
-    );
-  };
-  const renderStreaks = (hb) => {
-    const { streaks, best, loose } = streaksOf(hb, now);
-    const del = (p) => (
-      <button className="habito-precedent-del" onClick={() => removePrecedent(p.id)} aria-label={t('habits.delete')}>×</button>
-    );
-    return (
-      <ul className="rachas">
-        {streaks.map((s, i) => (
-          <li key={s.from} className={`racha${i === 0 ? ' cur' : ''}${i === best ? ' best' : ''}`}>
-            <div className="racha-bar">
-              <i style={{ width: `${Math.max(2, (s.days / Math.max(1, streaks[best].days)) * 82)}%` }} />
-              <b>{s.days}</b>
-            </div>
-            <div className="racha-meta">
-              <span className="racha-range">{fmtRange(s.from, i === 0 ? null : s.to, t('habits.now'))}</span>
-              {i > 0 && <p className="racha-reason">{s.slip ? s.slip.reason : t('habits.wasReset')}</p>}
-            </div>
-            {s.slip && del(s.slip)}
-          </li>
-        ))}
-        {loose.map((p) => (
-          <li key={p.id} className="racha">
-            <div className="racha-meta">
-              <span className="racha-range">{fmtPrecedent(p.at)}</span>
-              {p.reason && <p className="racha-reason">{p.reason}</p>}
-            </div>
-            {del(p)}
-          </li>
-        ))}
-      </ul>
+        )}
+      </>
     );
   };
 
@@ -598,6 +570,8 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     const quitting = kindOf(detail) === 'dejar';
     const note = (detail.note ?? '').trim();
     const precDay = precDate ?? today;
+    // Before the start there is no line to put the dot on.
+    const firstDay = quitting ? localISO(new Date(streaksOf(detail, now)[0].from)) : undefined;
     const gear = editing ? null : (
       <div className="habito-gear habito-gear--header" ref={menuId === detail.id ? menuRef : null}>
         <button
@@ -619,10 +593,10 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
       </div>
     );
     return (
-      <SubPage title={detail.name} onBack={closeDetail} headerRight={gear}>
+      <SubPage title={quitting && !editing ? null : detail.name} onBack={closeDetail} headerRight={gear}>
         {editing ? renderEditForm() : (
           <div className="habito-detail">
-            {quitting && renderStreakHead(detail)}
+            {quitting && renderPath(detail)}
             {note && <p className="habito-note-view">{note}</p>}
             {precId === detail.id ? (
               <div className="cards-panel habito-precedent-form">
@@ -649,13 +623,13 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                   label={t('habits.precedentPct')}
                   required
                 />}
-                {dateChip({ value: precDay, onChange: setPrecDate, label: t('habits.precedentDate') })}
+                {dateChip({ value: precDay, onChange: setPrecDate, min: firstDay, label: t('habits.precedentDate') })}
                 <div className="cards-panel-actions">
                   <button className="cards-secondary-btn" onClick={closePrecedent}>{t('cards.cancel')}</button>
                   <button
                     className="cards-primary-btn"
                     onClick={addPrecedent}
-                    disabled={precDay > today || !precReason.trim() || (!quitting && precPct == null)}
+                    disabled={precDay > today || precDay < firstDay || !precReason.trim() || (!quitting && precPct == null)}
                   >
                     {t('body.save')}
                   </button>
@@ -666,7 +640,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                 {t('habits.addPrecedent')}
               </button>
             )}
-            {quitting ? renderStreaks(detail) : precedents.length > 0 && (
+            {!quitting && precedents.length > 0 && (
               <div className="habito-precedents">
                 <div className="habito-precedents-head">
                   <span>{t('habits.precedents')}</span>
