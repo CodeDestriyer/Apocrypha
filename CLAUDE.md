@@ -197,6 +197,14 @@ Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push
 generate-vapid-keys`) live in `app_secrets` (see Secrets below), plus the
 existing `CRON_SECRET` env var. Rotating the keys invalidates every subscription.
 
+## Vterminal (`#vterminal`)
+
+News terminal, a separate project in `CodeDestriyer/DODAPI` (its own rules and
+language). `src/Vterminal.jsx` shows it full-screen in an iframe of
+`/vterminal/index.html`, which vercel.json proxies to that repo's GitHub Pages:
+it updates by itself, nothing is copied here. Don't point the iframe at
+github.io directly — the content plan in localStorage needs our origin. No login.
+
 ## Secrets
 
 Server code reads secrets through `secret(name)` in `api/_lib/secrets.js`: a

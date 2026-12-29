@@ -39,6 +39,10 @@
   ],
   "rewrites": [
     {
+      "source": "/vterminal/(.*)",
+      "destination": "https://codedestriyer.github.io/DODAPI/$1"
+    },
+    {
       "source": "/t/:token",
       "destination": "/api/take?t=:token"
     },

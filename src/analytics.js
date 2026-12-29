@@ -15,7 +15,7 @@ export function beforeSend(event) {
   if (isOwnerDevice()) return null;
   try {
     const hash = new URL(event.url).hash.replace(/^#/, '').toLowerCase();
-    if (hash === 'apocrypha' || hash === 'app') return null;
+    if (hash === 'apocrypha' || hash === 'app' || hash === 'vterminal') return null;
   } catch {}
   return event;
 }
