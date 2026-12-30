@@ -3357,7 +3357,7 @@ body {
 }
 .camino-motto {
   margin: 0 auto; max-width: 26em; text-align: center; text-wrap: balance; overflow-wrap: anywhere;
-  font-family: 'EB Garamond', Georgia, serif; font-style: italic; font-size: 21px; line-height: 1.4; color: var(--ink-soft);
+  font-family: 'EB Garamond', Georgia, serif; font-size: 21px; line-height: 1.4; color: var(--ink-soft);
 }
 .camino {
   display: grid; justify-content: center; gap: 22px 32px;
