@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../ProfileContext.jsx';
 import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
@@ -7,6 +7,7 @@ import { HABIT_TYPES, HABIT_TYPE_ORDER, habitTypeOf, HabitShape } from './habitT
 import { TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, TaskShape, localISO } from './taskTypes.jsx';
 import { habitPatch, habitTaskType, habitTaskOn, habitDaysDone, isTaskHabit } from './habitTasks.js';
 import SwipePages from './SwipePages.jsx';
+import HabitPath from './HabitPath.jsx';
 import { precedentsOf, sortPrecedents, streaksOf } from './precedents.js';
 import { childDropIndex } from './noteTree.js';
 import { useStoredState } from '../drafts.js';
@@ -105,7 +106,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   const [menuId, setMenuId] = useState(null);
   const [precId, setPrecId] = useStoredState(formKey('precId'), null); // habit the precedente form belongs to
   const [detailId, setDetailId] = useState(editId ?? precId); // habit open in its full-screen detail
-  const [slipId, setSlipId] = useState(null); // precedente shown under Dejar's line
+  const [slipDay, setSlipDay] = useState(null); // day whose precedentes show under Dejar's path
   const [precDate, setPrecDate] = useStoredState(formKey('precDate'), null); // YYYY-MM-DD; null = today
   const [precReason, setPrecReason] = useStoredState(formKey('precReason'), '');
   const [precPct, setPrecPct] = useStoredState(formKey('precPct'), null); // null until the ruler is touched
@@ -258,7 +259,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   };
 
   // ---- Detail view (click a card) ----------------------------------------
-  const openDetail = (hb) => { setMenuId(null); setEditId(null); setSlipId(null); setDetailId(hb.id); };
+  const openDetail = (hb) => { setMenuId(null); setEditId(null); setSlipDay(null); setDetailId(hb.id); };
   const closeDetail = () => { setEditId(null); setDetailId(null); };
   // A "precedente" marks a day (today by default) as a slip. On Dejar it restarts
   // the counter (streaksOf); elsewhere it's only logged.
@@ -540,41 +541,37 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     </div>
   );
 
-  // Dejar's detail: name · days, and the whole path as one line — a segment per
-  // streak, a dot per precedente. Tapping a dot shows it.
-  const renderPath = (hb) => {
+  // Dejar's detail: the running count, the note and the path day by day.
+  // Tapping a precedente's day shows it.
+  const renderPath = (hb, note) => {
     const streaks = streaksOf(hb, now);
-    const cur = streaks[streaks.length - 1];
-    const span = Math.max(1, cur.to - streaks[0].from);
-    const open = streaks.find((s) => s.slip && s.slip.id === slipId)?.slip;
+    const { days } = streaks[streaks.length - 1];
+    const slips = streaks.flatMap((s) => (s.slip ? [s.slip] : []));
+    const open = slips.filter((p) => localISO(new Date(p.at)) === slipDay);
+    // A one-liner reads as a motto; anything longer is plain text.
+    const motto = note.length <= 140 && !note.includes('\n');
     return (
       <>
-        <h1 className="racha-title">{hb.name} <span>·</span> <b>{cur.days}</b></h1>
-        <div className="racha-line">
-          {streaks.map((s) => (
-            <Fragment key={s.from}>
-              <div className={`racha-seg${s === cur ? ' cur' : ''}`} style={{ flexGrow: Math.max(0, s.to - s.from) }}>
-                <i />
-                {(s.to - s.from) / span > 0.08 && <span>{s.days}</span>}
-              </div>
-              {s.slip && (
-                <button
-                  className={`racha-dot${s.slip === open ? ' on' : ''}`}
-                  onClick={() => setSlipId(s.slip === open ? null : s.slip.id)}
-                  aria-pressed={s.slip === open}
-                  aria-label={fmtPrecedent(s.slip.at)}
-                />
-              )}
-            </Fragment>
-          ))}
+        <div className="camino-head">
+          <h1 className="camino-name">{hb.name}</h1>
+          <span className="camino-count">{days}</span>
+          <span className="habito-days-label">{t(days === 1 ? 'habits.day' : 'habits.days')}</span>
         </div>
-        {open && (
-          <div className="racha-slip">
+        {note && <p className={motto ? 'camino-motto' : 'habito-note-view'}>{note}</p>}
+        <HabitPath habit={hb} today={today} slipDay={slipDay} onSlipDay={setSlipDay} />
+        {open.map((p) => (
+          <div key={p.id} className="racha-slip">
             <div>
-              <span className="habito-precedent-date">{fmtPrecedent(open.at)}</span>
-              {open.reason && <p className="habito-precedent-reason">{open.reason}</p>}
+              <span className="habito-precedent-date">{fmtPrecedent(p.at)}</span>
+              {p.reason && <p className="habito-precedent-reason">{p.reason}</p>}
             </div>
-            <button className="habito-precedent-del" onClick={() => removePrecedent(open.id)} aria-label={t('habits.delete')}>×</button>
+            <button className="habito-precedent-del" onClick={() => removePrecedent(p.id)} aria-label={t('habits.delete')}>×</button>
+          </div>
+        ))}
+        {slips.length > 0 && (
+          <div className="camino-stats">
+            <span>{t('habits.record')} <b>{Math.max(...streaks.map((s) => s.days))}</b></span>
+            <span>{t('habits.precedents')} <b>{slips.length}</b></span>
           </div>
         )}
       </>
@@ -614,7 +611,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
       <div className="habito-actions">
         <button
           className="habito-slip-btn"
-          onClick={() => { closePrecedent(); setSlipId(null); if (precId !== detail.id) setPrecId(detail.id); }}
+          onClick={() => { closePrecedent(); setSlipDay(null); if (precId !== detail.id) setPrecId(detail.id); }}
           aria-expanded={precId === detail.id}
           aria-label={t('habits.addPrecedent')}
           title={t('habits.addPrecedent')}
@@ -634,9 +631,9 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     return (
       <SubPage title={quitting && !editing ? null : detail.name} onBack={closeDetail} headerRight={actions}>
         {editing ? renderEditForm() : (
-          <div className="habito-detail">
-            {quitting && renderPath(detail)}
-            {note && <p className="habito-note-view">{note}</p>}
+          <div className={`habito-detail${quitting ? ' habito-detail--path' : ''}`}>
+            {quitting && renderPath(detail, note)}
+            {!quitting && note && <p className="habito-note-view">{note}</p>}
             {precId === detail.id ? (
               <div className="cards-panel habito-precedent-form">
                 <textarea

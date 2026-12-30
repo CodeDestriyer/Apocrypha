@@ -3345,29 +3345,42 @@ body {
   border: none; border-radius: 8px; background: none; color: var(--wine); cursor: pointer;
 }
 .habito-slip-btn:hover, .habito-slip-btn[aria-expanded="true"] { background: rgba(74, 21, 11, 0.08); }
-.racha-title {
-  margin: -8px 0 6px; text-align: center; overflow-wrap: anywhere;
-  font-family: 'Cinzel', serif; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--ink);
+.habito-detail--path { width: 100%; max-width: 640px; margin: 0 auto; gap: 26px; }
+.camino-head { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.camino-name {
+  margin: 0; overflow-wrap: anywhere;
+  font-family: 'Cinzel', serif; font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--ink);
 }
-.racha-title span { color: #C0392B; }
-.racha-title b { font-weight: 800; color: #C0392B; }
-/* Labels hang below the line, hence the bottom padding. */
-.racha-line { display: flex; align-items: center; gap: 3px; padding: 6px 0 26px; }
-.racha-seg { position: relative; flex: 1 1 0; min-width: 3px; }
-.racha-seg i { display: block; height: 6px; border-radius: 3px; background: #E6B5AF; }
-.racha-seg.cur i { background: #C0392B; }
-.racha-seg span {
-  position: absolute; top: 14px; left: 0; right: 0; text-align: center;
-  font-family: 'Cinzel', serif; font-size: 14px; font-weight: 600; color: var(--text-dim);
+.camino-count {
+  margin: 10px 0 6px;
+  font-family: 'Cinzel', serif; font-size: 104px; font-weight: 700; line-height: 1; color: #C0392B;
 }
-.racha-seg.cur span { color: #C0392B; }
-/* 12px dot, finger-sized hit area. */
-.racha-dot {
-  position: relative; z-index: 1; flex: none; width: 12px; height: 12px; padding: 0;
-  border: none; border-radius: 50%; background: var(--ink); cursor: pointer;
+.camino-motto {
+  margin: 0 auto; max-width: 26em; text-align: center; text-wrap: balance; overflow-wrap: anywhere;
+  font-family: 'EB Garamond', Georgia, serif; font-style: italic; font-size: 21px; line-height: 1.4; color: var(--ink-soft);
 }
-.racha-dot::after { content: ''; position: absolute; inset: -14px -8px; }
-.racha-dot.on { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.camino {
+  display: grid; justify-content: center; gap: 22px 32px;
+  grid-template-columns: repeat(var(--cols-sm), minmax(0, 200px));
+}
+.desktop-content .camino { grid-template-columns: repeat(var(--cols), minmax(0, 200px)); }
+.camino-month {
+  margin-bottom: 8px; text-align: left;
+  font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim);
+}
+.camino-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.camino-day { display: block; aspect-ratio: 1; min-width: 0; padding: 0; border: none; border-radius: 3px; background: #F3ECEA; }
+.camino-day.past { background: #E6B5AF; }
+.camino-day.cur { background: #C0392B; }
+.camino-day.slip { background: var(--paper); border: 2px solid var(--ink); cursor: pointer; }
+.camino-day.today { box-shadow: 0 0 0 1px var(--paper), 0 0 0 3px var(--ink); }
+.camino-day.on { background: var(--ink); }
+.habito-detail--path .habito-note-view { text-align: left; }
+.camino-stats {
+  display: flex; justify-content: center; gap: 28px;
+  font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim);
+}
+.camino-stats b { margin-left: 4px; font-size: 17px; color: var(--ink); }
 .racha-slip {
   display: flex; align-items: center; gap: 12px; text-align: left;
   border: 1px solid var(--line); border-radius: 8px; padding: 10px 6px 10px 14px;
