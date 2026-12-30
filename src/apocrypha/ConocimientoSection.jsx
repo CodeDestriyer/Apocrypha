@@ -384,8 +384,9 @@ export default function ConocimientoSection({ rootOnBack }) {
     headerRight = (
       <button className="nota-defs-btn" onClick={() => setDefsOpen(true)} aria-label={t('definiciones.title')} title={t('definiciones.title')}>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 19.5V5a2.5 2.5 0 0 1 2.5-2.5H20v19H6.5a2.5 2.5 0 0 1 0-5H20"/>
-          <path d="m8.8 13 3.2-7.5 3.2 7.5M9.9 10.5h4.2"/>
+          <path d="m2.5 16 4.5-11 4.5 11M4.1 12h5.8M20.5 9v7"/>
+          <circle cx="17" cy="12.5" r="3.5"/>
+          <path d="M3 20.5h18" strokeDasharray="0.1 3.55" strokeWidth="2.2"/>
         </svg>
       </button>
     );
