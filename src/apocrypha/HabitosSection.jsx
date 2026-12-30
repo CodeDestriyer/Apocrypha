@@ -37,6 +37,8 @@ const sinceOn = (day, iso) => {
 };
 const PAGES = ['dejar', 'hacer'];
 const kindOf = (h) => (isTaskHabit(h) || h?.type === 'evento' ? 'hacer' : 'dejar');
+// Only an evento can be finished; its count stops at `ended`.
+export const isEnded = (h) => h?.type === 'evento' && !!h.ended;
 const DO_TYPES = { ...TASK_TYPES, evento: HABIT_TYPES.evento };
 // Folder: the mark (unmarked → Otros), or the task type of a daily habit.
 const groupOf = (h) => (isTaskHabit(h) ? habitTaskType(h) : habitTypeOf(h) ?? 'otros');
@@ -59,9 +61,10 @@ const fmtPrecedent = (iso) => {
 //   Descanso / Otros) groups and colours the list.
 // - Hacer (`type: 'tareas'`): handed out daily as tasks of their `taskType`
 //   (habitTasks.js), counting days done. Eventos live
-//   here too, but only count days like Dejar.
+//   here too, but only count days like Dejar, until "Terminar" stops them
+//   (`ended`) and moves them to Terminados.
 // A habit is
-// { id, name, since, type?, taskType?, taskUntil?, log?, runs?, precedents?, created_at } on
+// { id, name, since, type?, taskType?, taskUntil?, log?, ended?, runs?, precedents?, created_at } on
 // profile.habits; a precedent is { id, at, reason, pct? } (pct = how much
 // of the day's ascesis got done anyway, 0–100; not asked on Dejar).
 // Pendientes (profile.habits_pending, listed per page) are ascesis queued for later — no clock
@@ -80,6 +83,8 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const [showEnded, setShowEnded] = useState(false);
 
   const [draft, setDraft] = useStoredState(formKey('draft'), '');
   // Page whose add form is open.
@@ -233,11 +238,17 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     if (!name) return;
     const taskType = editType === 'tareas' ? { taskType: editTaskType } : {};
     const since = editSince ? { since: sinceOn(editSince, habits.find((h) => h.id === editId)?.since) } : {};
-    update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, ...since, timer: editTimer, note: editNote.trim() }));
+    update((curr) => habitPatch(curr, editId, { name, type: editType, ...taskType, ...since, ...(editType !== 'evento' && { ended: null }), timer: editTimer, note: editNote.trim() }));
     setPage(PAGES.indexOf(editKind));
     setEditId(null);
   };
   const cancelEdit = () => setEditId(null);
+
+  const setEnded = (id, ended) => {
+    setHabits((h) => h.map((x) => (x.id === id ? { ...x, ended } : x)));
+    closePrecedent();
+    closeDetail();
+  };
 
   const closePrecedent = () => {
     setPrecId(null);
@@ -373,8 +384,10 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   const renderCard = (hb) => {
     const since = new Date(hb.since).getTime();
     const from = kindOf(hb) === 'dejar' ? streaksOf(hb, now).at(-1).from : since;
-    const { days, h, m, sec } = elapsedParts(now - (Number.isNaN(from) ? now : from));
-    const showTimer = hb.timer !== false;
+    const ended = isEnded(hb);
+    const until = ended ? new Date(hb.ended).getTime() : now;
+    const { days, h, m, sec } = elapsedParts(until - (Number.isNaN(from) ? until : from));
+    const showTimer = hb.timer !== false && !ended;
     return (
       <li
         key={hb.id}
@@ -388,6 +401,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
             </span>
             <span className="habito-name">{hb.name}</span>
           </div>
+          {ended && <span className="habito-range">{fmtSince(hb.since)} – {fmtSince(hb.ended)}</span>}
         </div>
         <div className="habito-count">
           <span className="habito-days">{days}</span>
@@ -400,7 +414,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     );
   };
 
-  const dateChip = ({ value, onChange, label, min, prefix = '' }) => (
+  const dateChip = ({ value, onChange, label, min, max = today, prefix = '' }) => (
     <label
       className="peso-datechip"
       onClick={(e) => { const inp = e.currentTarget.querySelector('input'); try { inp?.showPicker?.(); } catch {} }}
@@ -415,7 +429,7 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         type="date"
         value={value}
         min={min}
-        max={today}
+        max={max}
         onChange={(e) => onChange(e.target.value || null)}
         aria-label={label}
       />
@@ -423,7 +437,11 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
   );
 
   // The name/mark/note/timer editor, shown inside the detail view.
-  const renderEditForm = () => (
+  const renderEditForm = () => {
+    const hb = habits.find((h) => h.id === editId);
+    const ended = isEnded(hb) && editType === 'evento';
+    const lastDay = ended ? localISO(new Date(hb.ended)) : today;
+    return (
     <div className="cards-panel habito-edit">
       <input
         className="cards-field-input"
@@ -452,13 +470,14 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
         maxLength={2000}
       />
       {dateChip({
-        value: editSince ?? localISO(new Date(habits.find((h) => h.id === editId)?.since ?? now)),
+        value: editSince ?? localISO(new Date(hb?.since ?? now)),
         onChange: setEditSince,
+        max: lastDay,
         label: t('habits.startDate'),
         prefix: `${t('habits.since')} `,
       })}
       <div className="habito-edit-opts">
-        {editType !== 'tareas' && (
+        {editType !== 'tareas' && !ended && (
           <button
             type="button"
             className={`habito-edit-opt ${editTimer ? 'on' : ''}`}
@@ -468,16 +487,19 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
             {editTimer ? t('habits.timerHide') : t('habits.timerShow')}
           </button>
         )}
-        <button type="button" className="habito-edit-opt" onClick={() => reset(editId)}>
-          {t('habits.reset')}
-        </button>
+        {!ended && (
+          <button type="button" className="habito-edit-opt" onClick={() => reset(editId)}>
+            {t('habits.reset')}
+          </button>
+        )}
       </div>
       <div className="cards-panel-actions">
         <button className="cards-secondary-btn" onClick={cancelEdit}>{t('cards.cancel')}</button>
-        <button className="cards-primary-btn" onClick={saveEdit} disabled={!editText.trim() || editSince > today}>{t('body.save')}</button>
+        <button className="cards-primary-btn" onClick={saveEdit} disabled={!editText.trim() || editSince > lastDay}>{t('body.save')}</button>
       </div>
     </div>
-  );
+    );
+  };
 
   const renderAddForm = () => (
     <div className="cards-panel habito-add">
@@ -653,9 +675,21 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
                 </div>
               </div>
             ) : !quitting && (
-              <button className="habito-precedent-btn" onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
-                {t('habits.addPrecedent')}
-              </button>
+              <div className="habito-detail-btns">
+                {!isEnded(detail) && (
+                  <button className="habito-precedent-btn" onClick={() => { closePrecedent(); setPrecId(detail.id); }}>
+                    {t('habits.addPrecedent')}
+                  </button>
+                )}
+                {detail.type === 'evento' && (
+                  <button
+                    className="habito-pend-btn"
+                    onClick={() => setEnded(detail.id, isEnded(detail) ? null : new Date().toISOString())}
+                  >
+                    {t(isEnded(detail) ? 'habits.reactivate' : 'habits.finish')}
+                  </button>
+                )}
+              </div>
             )}
             {!quitting && precedents.length > 0 && (
               <div className="habito-precedents">
@@ -735,10 +769,21 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
     );
   }
 
+  const endedList = habits.filter(isEnded).sort((a, b) => (a.ended < b.ended ? 1 : -1));
+  if (showEnded) {
+    return (
+      <SubPage title={t('habits.ended')} onBack={() => setShowEnded(false)}>
+        <div className="habitos">
+          <ul className="habitos-list">{endedList.map(renderCard)}</ul>
+        </div>
+      </SubPage>
+    );
+  }
+
   const renderPage = (kind) => {
     const doing = kind === 'hacer';
     const defs = doing ? DO_TYPES : HABIT_TYPES;
-    const list = habits.filter((h) => kindOf(h) === kind);
+    const list = habits.filter((h) => kindOf(h) === kind && !isEnded(h));
     const groups = (doing ? [...TYPE_ORDER, 'evento'] : HABIT_TYPE_ORDER)
       .map((tp) => ({ type: tp, items: list.filter((h) => groupOf(h) === tp) }))
       .filter((g) => g.items.length);
@@ -782,6 +827,12 @@ export default function HabitosSection({ rootOnBack, desktop = false }) {
               );
             })}
           </div>
+        )}
+        {doing && endedList.length > 0 && (
+          <button className="habito-pend-btn habito-ended-btn" onClick={() => setShowEnded(true)}>
+            {t('habits.ended')}
+            <span className="habito-precedents-count">{endedList.length}</span>
+          </button>
         )}
       </div>
     );

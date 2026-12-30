@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStrings } from '../strings.jsx';
 import { useProfile } from '../ProfileContext.jsx';
 import PesoSection from './PesoSection.jsx';
-import HabitosSection from './HabitosSection.jsx';
+import HabitosSection, { isEnded } from './HabitosSection.jsx';
 import SubPage from './SubPage.jsx';
 
 // "Salud" — a top-level hub grouping health tools: Peso (weight tracking) and
@@ -28,7 +28,7 @@ export default function SaludSection({ rootOnBack }) {
   if (sub === 'peso') return <PesoSection rootOnBack={() => setSub(null)} />;
   if (sub === 'habitos') return <HabitosSection rootOnBack={() => setSub(null)} />;
 
-  const habitCount = Array.isArray(profile.habits) ? profile.habits.length : 0;
+  const habitCount = Array.isArray(profile.habits) ? profile.habits.filter((h) => !isEnded(h)).length : 0;
 
   return (
     <SubPage title={t('nav.salud')} onBack={rootOnBack}>

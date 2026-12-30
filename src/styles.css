@@ -3334,6 +3334,10 @@ body {
 .habito-precedent-btn:hover { filter: brightness(1.08); }
 .habito-precedent-btn:active { filter: brightness(0.92); }
 .habito-precedent-btn:disabled { opacity: 0.45; cursor: default; }
+.habito-detail-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.habito-detail-btns .habito-pend-btn { min-height: 42px; }
+.habito-ended-btn { align-self: center; min-height: 36px; }
+.habito-range { font-size: 13px; color: var(--ink-soft); }
 /* Dejar's detail header: break-the-chain (new precedente) next to the gear. */
 .habito-actions { display: flex; align-items: center; justify-self: end; gap: 6px; }
 .habito-slip-btn {
