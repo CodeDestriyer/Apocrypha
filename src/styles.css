@@ -2617,17 +2617,9 @@ body {
   font-family: 'Cinzel', serif; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--ink);
 }
-/* Equal side columns keep the title centred next to the wide button. */
+/* Title centred while there's room; on a phone the wide button nudges it left. */
 .sub-header:has(> .tareas-pend-btn) { grid-template-columns: 1fr auto 1fr; }
-.sub-header .tareas-pend-btn {
-  position: relative; justify-self: end;
-  height: 36px; padding: 0 9px; font-size: 11px; letter-spacing: 0.03em;
-}
-.tareas-pend-btn .habito-precedents-count {
-  position: absolute; top: -8px; right: -8px;
-  min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
-  display: grid; place-items: center; line-height: 1;
-}
+.sub-header .tareas-pend-btn { justify-self: end; height: 30px; }
 /* Día libre — Saturday rest screen shown in place of the to-do list */
 .tareas-rest {
   margin: 64px auto;
