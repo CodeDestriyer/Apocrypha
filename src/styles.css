@@ -2609,6 +2609,7 @@ body {
   font-family: 'Cinzel', serif; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--ink);
 }
+.tareas .tareas-pend-btn { align-self: center; min-height: 36px; margin-bottom: 14px; }
 /* Día libre — Saturday rest screen shown in place of the to-do list */
 .tareas-rest {
   margin: 64px auto;

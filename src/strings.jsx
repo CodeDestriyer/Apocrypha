@@ -22,6 +22,8 @@ const DICT = {
   'tareas.title': 'Tareas',
   'tareas.add': 'Añadir tarea',
   'tareas.placeholder': 'Nueva tarea del día…',
+  'tareas.pending': 'Pendientes',
+  'tareas.pendingPlaceholder': 'Nueva tarea…',
   'tareas.diaLibre': 'Día libre',
   'tareas.yesterday': 'Ayer',
   'tareas.tomorrow': 'Mañana',

@@ -29,6 +29,10 @@ export const shiftISO = (iso, delta) => {
 // `new Date(y, m - 1, d).getDay() === 6` here (0 = Sunday … 6 = Saturday).
 export const isRestDay = () => false;
 
+// `day` of a task queued in Pendientes. Never equal to a real date, so every
+// per-day list skips it.
+export const PENDING_DAY = 'pendiente';
+
 // The day a task belongs to. Tasks saved before the per-day feature have no
 // `day`; anchor those to their *creation* day (local), NOT the live "today" —
 // otherwise a dayless task drifts forward and re-appears on whatever day the
