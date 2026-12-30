@@ -301,23 +301,23 @@ export default function TareasSection({ rootOnBack }) {
     <SubPage
       title={t(showPending ? 'tareas.pending' : 'tareas.title')}
       onBack={showPending ? () => openPending(false) : rootOnBack}
+      headerRight={showPending ? null : (
+        <button className="habito-pend-btn tareas-pend-btn" onClick={() => openPending(true)}>
+          {t('tareas.pending')}
+          {pendingCount > 0 && <span className="habito-precedents-count">{pendingCount}</span>}
+        </button>
+      )}
     >
       <div className="tareas">
         {!showPending && (
-          <>
-            <div className="tareas-daynav">
-              <button className="tareas-day-arrow" onClick={() => goDay(-1)} aria-label={t('tareas.yesterday')}>
-                ‹
-                {unanswered > 0 && <span className="tareas-day-badge">{unanswered}</span>}
-              </button>
-              <span className="tareas-day-label">{dayLabel}</span>
-              <button className="tareas-day-arrow" onClick={() => goDay(1)} aria-label={t('tareas.tomorrow')}>›</button>
-            </div>
-            <button className="habito-pend-btn tareas-pend-btn" onClick={() => openPending(true)}>
-              {t('tareas.pending')}
-              {pendingCount > 0 && <span className="habito-precedents-count">{pendingCount}</span>}
+          <div className="tareas-daynav">
+            <button className="tareas-day-arrow" onClick={() => goDay(-1)} aria-label={t('tareas.yesterday')}>
+              ‹
+              {unanswered > 0 && <span className="tareas-day-badge">{unanswered}</span>}
             </button>
-          </>
+            <span className="tareas-day-label">{dayLabel}</span>
+            <button className="tareas-day-arrow" onClick={() => goDay(1)} aria-label={t('tareas.tomorrow')}>›</button>
+          </div>
         )}
 
         {restDay ? (
