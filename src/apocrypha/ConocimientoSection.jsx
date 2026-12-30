@@ -7,6 +7,7 @@ import RichEditor from './RichEditor.jsx';
 import TagInput, { normTag } from './tags.jsx';
 import { renderBody } from './richText.jsx';
 import { useAutosavedItem } from '../drafts.js';
+import { DefContext, stripDefLinks } from './defLinks.jsx';
 import DefinicionesSection, { isDef, hasDefDraft } from './DefinicionesSection.jsx';
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
@@ -189,6 +190,9 @@ export default function ConocimientoSection({ rootOnBack }) {
   const { t } = useStrings();
   const notes = useMemo(() => (profile.notes ?? []).filter((n) => !isDef(n)), [profile.notes]);
 
+  const defs = useMemo(() => (profile.notes ?? []).filter(isDef), [profile.notes]);
+  const defsById = useMemo(() => new Map(defs.map((d) => [d.id, d])), [defs]);
+
   const setNotes = (updater) =>
     update((curr) => ({ notes: updater(curr.notes ?? []) }));
 
@@ -200,6 +204,13 @@ export default function ConocimientoSection({ rootOnBack }) {
     setNotes((r) => (r.some((x) => x.id === note.id)
       ? r.map((x) => (x.id === note.id ? { ...x, ...note } : x))
       : [note, ...r]));
+
+  const createDef = ({ title: term, body: text }) => {
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    setNotes((r) => [{ id, kind: 'def', title: term, body: text, created_at: now, edited_at: now }, ...r]);
+    return id;
+  };
 
   // An edit cut short (tab closed, section left) reopens where it stopped.
   const draft = useAutosavedItem({
@@ -423,6 +434,8 @@ export default function ConocimientoSection({ rootOnBack }) {
           onChange={(v) => draft.edit({ body: v })}
           onSubmit={finishEdit}
           placeholder={t('conocimiento.bodyPlaceholder')}
+          defs={defs}
+          onCreateDef={createDef}
         />
         <div className="cards-panel-actions">
           <button className="cards-secondary-btn" onClick={cancelEdit}>{t('cards.cancel')}</button>
@@ -458,7 +471,7 @@ export default function ConocimientoSection({ rootOnBack }) {
         if (activeTag != null && !nt.includes(activeTag)) return false;
         return !q
           || (n.title ?? '').toLowerCase().includes(q)
-          || (n.body ?? '').toLowerCase().includes(q)
+          || stripDefLinks(n.body).toLowerCase().includes(q)
           || nt.some((tg) => tg.includes(q));
       })
       .sort(byFeedOrder(activeTag != null));
@@ -567,7 +580,9 @@ export default function ConocimientoSection({ rootOnBack }) {
 
   return (
     <SubPage title={pageTitle} onBack={onBack} headerRight={headerRight}>
-      <div className="conocimiento">{content}</div>
+      <DefContext.Provider value={defsById}>
+        <div className="conocimiento">{content}</div>
+      </DefContext.Provider>
     </SubPage>
   );
 }

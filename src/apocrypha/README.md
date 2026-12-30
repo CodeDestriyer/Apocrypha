@@ -26,6 +26,8 @@ Modules:
 - **DefinicionesSection.jsx** — Conocimiento › Definiciones (header button): a
   glossary of terms. Stored in `profile.notes` with `kind: 'def'`; the notes feed,
   tags and Repasar skip them.
+- **defLinks.jsx** — words in a note tied to a definición (`{{id^text}}`): the
+  dotted word with its popup, and the picker the editor's Aa button opens.
 - `PizarraSection.jsx` — Pizarras: Miro-style whiteboards (list of boards; each
   opens full-screen in `board/BoardEditor.jsx`). Stored in the `boards` table,
   not on the profile. Editing is desktop-only; narrow screens get pan/zoom view.

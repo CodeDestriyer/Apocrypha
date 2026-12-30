@@ -1,9 +1,12 @@
+import { DefRef } from './defLinks.jsx';
+
 // The rich-text marker format used by the notes sections (Reglas, Conocimiento)
 // and by RichEditor. This module owns the FORMAT — how a stored body string is
 // parsed and rendered — not how any section looks or behaves. Two sections can
 // share a text format while having nothing else in common.
 //
-// Inline:  **bold**, __italic__, [[boxed]], ==highlight==, ##heading##
+// Inline:  **bold**, __italic__, [[boxed]], ==highlight==, ##heading##,
+//          {{id^text}} (a word tied to a definición, see defLinks.jsx)
 // Blocks:  [[[ … ]]] (box), [[[cols … ]]] (columns, cells split by |||),
 //          `|`-tables, `---` dividers, `• ` bullet lines.
 
@@ -11,7 +14,7 @@
 // real content — used to drop EMPTY boxes / marks / fences so a stray frame (an
 // outline around nothing, a mark that just tints a line start) never renders,
 // even if one is still sitting in older stored data.
-const STRUCTURAL = /\[\[\[cols|\[\[\[|\]\]\]|\|\|\||\[\[|\]\]|\*\*|__|==|##|[\s\u200B]/g;
+const STRUCTURAL = /\[\[\[cols|\[\[\[|\]\]\]|\|\|\||\[\[|\]\]|\*\*|__|==|##|\{\{[\w-]+\^|\}\}|[\s\u200B]/g;
 const isEmptyContent = (s) => String(s ?? '').replace(STRUCTURAL, '') === '';
 
 // Bodies store inline formatting as markers: **bold**, __italic__,
@@ -23,7 +26,7 @@ const isEmptyContent = (s) => String(s ?? '').replace(STRUCTURAL, '') === '';
 // stay put.
 export function renderRich(text, kp = 'r') {
   const str = String(text ?? '');
-  const re = /\*\*([\s\S]+?)\*\*|\[\[([\s\S]+?)\]\]|==([\s\S]+?)==|__([\s\S]+?)__|##([\s\S]+?)##/g;
+  const re = /\*\*([\s\S]+?)\*\*|\[\[([\s\S]+?)\]\]|==([\s\S]+?)==|__([\s\S]+?)__|##([\s\S]+?)##|\{\{([\w-]+)\^([\s\S]+?)\}\}/g;
   const out = [];
   let last = 0, m, key = 0;
   while ((m = re.exec(str)) !== null) {
@@ -33,6 +36,7 @@ export function renderRich(text, kp = 'r') {
     else if (m[2] !== undefined) out.push(isEmptyContent(m[2]) ? m[2] : <span key={k} className="rule-box">{renderRich(m[2], k)}</span>);
     else if (m[3] !== undefined) out.push(isEmptyContent(m[3]) ? m[3] : <mark key={k} className="rule-mark">{renderRich(m[3], k)}</mark>);
     else if (m[4] !== undefined) out.push(<em key={k}>{renderRich(m[4], k)}</em>);
+    else if (m[6] !== undefined) out.push(<DefRef key={k} id={m[6]}>{renderRich(m[7], k)}</DefRef>);
     else out.push(<span key={k} className="rule-heading">{renderRich(m[5], k)}</span>);
     last = m.index + m[0].length;
   }

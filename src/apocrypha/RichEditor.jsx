@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStrings } from '../strings.jsx';
+import { DefPicker, findDef } from './defLinks.jsx';
 
 // WYSIWYG body editor for a rich-text body. The stored value is the same marker format
 // the read view uses so search, Supabase and renderRuleBody stay untouched —
@@ -7,7 +8,7 @@ import { useStrings } from '../strings.jsx';
 // is bold immediately, no asterisks.
 //
 // Inline markers: **bold**, __italic__, [[box]] (a small frame around a word),
-// ==mark==. They nest, so a run can be several at once (`**__x__**`).
+// ==mark==, {{id^text}} (tied to a definición; only with the `defs` prop). They nest, so a run can be several at once (`**__x__**`).
 // Block marker: a fenced [[[ … ]]] on their own lines is a big frame drawn
 // around whole lines (a "main rule" callout), produced by the box button when
 // the selection spans several lines.
@@ -23,7 +24,7 @@ const esc = (s) =>
 // real content. Used everywhere to drop EMPTY boxes / marks / fences so a stray
 // frame (an outline around nothing, a mark that just tints a line start) can
 // never be created, rendered, or round-tripped.
-const STRUCTURAL = /\[\[\[cols|\[\[\[|\]\]\]|\|\|\||\[\[|\]\]|\*\*|__|==|##|[\s\u200B]/g;
+const STRUCTURAL = /\[\[\[cols|\[\[\[|\]\]\]|\|\|\||\[\[|\]\]|\*\*|__|==|##|\{\{[\w-]+\^|\}\}|[\s\u200B]/g;
 const isEmptyContent = (s) => String(s ?? '').replace(STRUCTURAL, '') === '';
 
 // One logical line's markers → inline HTML. Mirrors renderRich(), including its
@@ -32,7 +33,7 @@ const isEmptyContent = (s) => String(s ?? '').replace(STRUCTURAL, '') === '';
 // heading) is the last alternative so the existing capture-group numbers stay put.
 function inlineToHtml(text) {
   const str = String(text ?? '');
-  const re = /\*\*([\s\S]+?)\*\*|\[\[([\s\S]+?)\]\]|==([\s\S]+?)==|__([\s\S]+?)__|##([\s\S]+?)##/g;
+  const re = /\*\*([\s\S]+?)\*\*|\[\[([\s\S]+?)\]\]|==([\s\S]+?)==|__([\s\S]+?)__|##([\s\S]+?)##|\{\{([\w-]+)\^([\s\S]+?)\}\}/g;
   let out = '', last = 0, m;
   while ((m = re.exec(str)) !== null) {
     if (m.index > last) out += esc(str.slice(last, m.index));
@@ -40,6 +41,7 @@ function inlineToHtml(text) {
     else if (m[2] !== undefined) out += isEmptyContent(m[2]) ? esc(m[2]) : `<span class="rule-box">${inlineToHtml(m[2])}</span>`;
     else if (m[3] !== undefined) out += isEmptyContent(m[3]) ? esc(m[3]) : `<mark class="rule-mark">${inlineToHtml(m[3])}</mark>`;
     else if (m[4] !== undefined) out += `<em>${inlineToHtml(m[4])}</em>`;
+    else if (m[6] !== undefined) out += `<span class="rule-def" data-def="${m[6]}">${inlineToHtml(m[7])}</span>`;
     else out += `<span class="rule-heading">${inlineToHtml(m[5])}</span>`;
     last = m.index + m[0].length;
   }
@@ -195,6 +197,7 @@ function inlineSerialize(node) {
     else if (tag === 'EM' || tag === 'I') s += wrapInline(inner, '__', '__');
     else if (c.classList.contains('rule-heading')) s += wrapInline(inner, '##', '##');
     else if (c.classList.contains('rule-box')) s += isEmptyContent(inner) ? inner : wrapInline(inner, '[[', ']]');
+    else if (c.dataset.def) s += isEmptyContent(inner) ? inner : wrapInline(inner, `{{${c.dataset.def}^`, '}}');
     else if (tag === 'MARK' || c.classList.contains('rule-mark')) s += isEmptyContent(inner) ? inner : wrapInline(inner, '==', '==');
     else s += inner;
   });
@@ -364,6 +367,55 @@ function inlineToggle(editor, range, kind) {
     stripNested(node, kind);
     range.insertNode(node);
   } catch { /* range crosses awkward boundaries — leave it */ }
+}
+
+// ── definition links ────────────────────────────────────────────────────────
+const enclosingDef = (node) =>
+  (node?.nodeType === Node.TEXT_NODE ? node.parentNode : node)?.closest?.('.rule-def') ?? null;
+// The link a range stands for: the caret or selection is inside it, or the
+// selection is exactly its text (a double click can put the ends just outside).
+function defAtRange(editor, range) {
+  const inside = enclosingDef(range.commonAncestorContainer);
+  if (inside && editor.contains(inside)) return inside;
+  const text = range.toString().trim();
+  return Array.from(editor.querySelectorAll('.rule-def'))
+    .find((d) => text && range.intersectsNode(d) && d.textContent.trim() === text) ?? null;
+}
+// A double click on Windows takes the trailing space along.
+function trimRange(range) {
+  const blank = (c) => /[\s\u200B]/.test(c);
+  let { startContainer: s, startOffset: so, endContainer: e, endOffset: eo } = range;
+  if (e.nodeType === Node.TEXT_NODE) {
+    while (eo > (s === e ? so : 0) && blank(e.data[eo - 1])) eo--;
+    range.setEnd(e, eo);
+  }
+  if (s.nodeType === Node.TEXT_NODE) {
+    while (so < (s === e ? eo : s.length) && blank(s.data[so])) so++;
+    range.setStart(s, so);
+  }
+}
+function linkRange(range, id) {
+  const node = document.createElement('span');
+  node.className = 'rule-def';
+  node.dataset.def = id;
+  node.appendChild(range.extractContents());
+  node.querySelectorAll('.rule-def').forEach(unwrap);
+  range.insertNode(node);
+  // Caret on plain ground after the word, so typing on doesn't extend the link.
+  const after = document.createTextNode('\u200B');
+  node.after(after);
+  const sel = window.getSelection();
+  sel.collapse(after, 1);
+}
+// The link whose very end the caret sits at, or null.
+function defEndingAt(editor, sel) {
+  if (!sel.rangeCount || !sel.isCollapsed) return null;
+  const def = enclosingDef(sel.anchorNode);
+  if (!def || !editor.contains(def)) return null;
+  const rest = document.createRange();
+  rest.selectNodeContents(def);
+  rest.setStart(sel.anchorNode, sel.anchorOffset);
+  return rest.toString() === '' ? def : null;
 }
 
 // ── block box (big frame around whole lines) ────────────────────────────────
@@ -622,6 +674,7 @@ function insertBreakOutOfInline(editor) {
     const parent = br.parentNode;
     const after = document.createElement(parent.tagName);
     if (parent.className) after.className = parent.className;
+    if (parent.dataset.def) after.dataset.def = parent.dataset.def;
     let sib = br.nextSibling;
     while (sib) { const nx = sib.nextSibling; after.appendChild(sib); sib = nx; }
     parent.parentNode.insertBefore(br, parent.nextSibling);
@@ -645,7 +698,7 @@ function insertBreakOutOfInline(editor) {
 // lives in a plain zero-width text node at flow level, never inside one of
 // these, so clearing them never strands the caret.
 function stripEmptyInlineFormats(editor) {
-  editor.querySelectorAll('mark.rule-mark, span.rule-box, strong, b, em, i').forEach((el) => {
+  editor.querySelectorAll('mark.rule-mark, span.rule-box, span.rule-def, strong, b, em, i').forEach((el) => {
     if (el.textContent.replace(/\u200B/g, '').trim() === '' && !el.querySelector('br, img')) el.remove();
   });
 }
@@ -740,12 +793,17 @@ function insertColAfter(table, c) {
   });
 }
 
-export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, placeholder }) {
+// `defs` (definiciones) + `onCreateDef({ title, body }) → id` turn on the Aa
+// button that ties words to definitions.
+export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, placeholder, defs, onCreateDef }) {
   const { t } = useStrings();
   const ref = useRef(null);
   const [bar, setBar] = useState(null);   // { x, y } floating format toolbar
   const [block, setBlock] = useState(null); // { x, y } block-insert menu
   const [tableUi, setTableUi] = useState(null); // { x, y } table controls (caret in a cell)
+
+  const [picker, setPicker] = useState(null); // { range, rect, text } word awaiting its definition
+  const defTail = useRef(null); // { def, len } text being typed at a link's end
 
   // ── Undo / redo ──────────────────────────────────────────────────────────
   // The native browser undo is unusable here: we mutate the DOM directly (block
@@ -767,6 +825,10 @@ export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, 
     const el = ref.current;
     if (el) {
       el.innerHTML = markersToHtml(initialValue);
+      // Links to definitions deleted since.
+      el.querySelectorAll('.rule-def').forEach((d) => {
+        if (!defs?.some((x) => x.id === d.dataset.def)) unwrap(d);
+      });
       lastHtml.current = el.innerHTML;
       undoStack.current = [];
       redoStack.current = [];
@@ -830,10 +892,20 @@ export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, 
 
   const syncToolbar = () => {
     const sel = liveSelection();
-    if (!sel) { setBar(null); return; }
+    if (!sel) {
+      // Caret on a linked word: just the Aa button, to untie it.
+      const s = window.getSelection();
+      const def = s?.rangeCount && s.isCollapsed ? enclosingDef(s.anchorNode) : null;
+      const r = def && ref.current?.contains(def) ? def.getClientRects()[0] : null;
+      setBar(r ? { x: r.left + r.width / 2, y: r.top, defOnly: true } : null);
+      return;
+    }
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     if (!rect || (!rect.width && !rect.height)) { setBar(null); return; }
-    setBar({ x: rect.left + rect.width / 2, y: rect.top });
+    // Keep the whole bar on screen for a word near the edge.
+    const half = defs ? 126 : 110;
+    const x = Math.max(half, Math.min(rect.left + rect.width / 2, window.innerWidth - half));
+    setBar({ x, y: rect.top });
   };
 
   // Table controls: shown whenever the caret sits inside a table cell (collapsed
@@ -1094,6 +1166,67 @@ export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, 
     syncToolbar();
   };
 
+  const runDef = () => {
+    const el = ref.current;
+    const sel = window.getSelection();
+    if (!el || !sel.rangeCount || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return;
+    const range = sel.getRangeAt(0).cloneRange();
+    const linked = defAtRange(el, range);
+    if (linked) {
+      checkpoint();
+      unwrap(linked);
+      emit();
+      syncToolbar();
+      return;
+    }
+    trimRange(range);
+    const text = range.toString().replace(/\u200B/g, '').trim();
+    const flow = lineFlow(el, range.commonAncestorContainer);
+    if (!text || isMultiLine(flow, range) || coversBlock(flow, range)
+      || range.cloneContents().querySelector('br, td, div')) return;
+    const known = findDef(defs, text);
+    if (known) tie(range, known.id);
+    else { setPicker({ range, rect: range.getBoundingClientRect(), text }); setBar(null); }
+  };
+  const tie = (range, id) => {
+    const el = ref.current;
+    setPicker(null);
+    setBar(null);
+    // Reseeded meanwhile (edited on another device): the word is gone.
+    if (!el?.contains(range.commonAncestorContainer) || range.collapsed) return;
+    checkpoint();
+    el.focus();
+    linkRange(range, id);
+    emit();
+    checkpoint(); // so undoing what's typed next leaves the link alone
+  };
+
+  // Text typed right after a linked word lands inside its span; move it out.
+  // Done after the fact, since a phone keyboard's composition can't be redirected.
+  useEffect(() => {
+    const el = ref.current;
+    const before = (e) => {
+      if (defTail.current || !e.inputType.startsWith('insert')) return;
+      const def = defEndingAt(el, window.getSelection());
+      if (def) defTail.current = { def, len: def.textContent.length };
+    };
+    el.addEventListener('beforeinput', before);
+    return () => el.removeEventListener('beforeinput', before);
+  }, []);
+  const settleTail = () => {
+    const tail = defTail.current;
+    defTail.current = null;
+    if (!tail?.def.isConnected) return;
+    const extra = tail.def.textContent.slice(tail.len);
+    let last = tail.def;
+    while (last.lastChild) last = last.lastChild;
+    if (!extra || last.nodeType !== Node.TEXT_NODE || last.length < extra.length) return;
+    last.deleteData(last.length - extra.length, extra.length);
+    const out = document.createTextNode(extra);
+    tail.def.after(out);
+    window.getSelection().collapse(out, out.length);
+  };
+
   const btn = (kind, label, glyph) => (
     <button
       type="button"
@@ -1177,7 +1310,11 @@ export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, 
         role="textbox"
         aria-multiline="true"
         data-placeholder={placeholder}
-        onInput={() => { emit(); syncTableUi(); }}
+        onInput={(e) => {
+          if (!e.nativeEvent.isComposing) settleTail();
+          emit(); syncTableUi();
+        }}
+        onCompositionEnd={() => { if (defTail.current) { settleTail(); emit(); } }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         onKeyUp={syncBars}
@@ -1191,13 +1328,37 @@ export default function RuleEditor({ editKey, initialValue, onChange, onSubmit, 
           style={{ top: bar.y, left: bar.x }}
           onMouseDown={(e) => e.preventDefault()}
         >
+          {!bar.defOnly && <>
           {btn('heading', t('fmt.heading'), <span className="rule-fmt-h">H</span>)}
           {btn('bold', t('fmt.bold'), <span className="rule-fmt-b">B</span>)}
           {btn('italic', t('fmt.italic'), <span className="rule-fmt-i">I</span>)}
           {btn('box', t('fmt.box'), <span className="rule-fmt-box" aria-hidden="true" />)}
           {btn('mark', t('fmt.mark'), <span className="rule-fmt-mark" aria-hidden="true" />)}
           {btn('cols', t('fmt.cols'), <span className="rule-fmt-cols" aria-hidden="true"><i /><i /></span>)}
+          </>}
+          {defs && (
+            <button
+              type="button"
+              className="rule-fmt-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={runDef}
+              aria-label={t('definiciones.one')}
+              title={t('definiciones.one')}
+            >
+              <span className="rule-fmt-def">Aa</span>
+            </button>
+          )}
         </div>
+      )}
+      {picker && (
+        <DefPicker
+          rect={picker.rect}
+          text={picker.text}
+          defs={defs}
+          onPick={(id) => tie(picker.range, id)}
+          onCreate={(d) => tie(picker.range, onCreateDef(d))}
+          onClose={() => setPicker(null)}
+        />
       )}
       {tableUi && (
         <div
