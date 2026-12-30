@@ -10,7 +10,7 @@ when launched as an installed PWA. Both paths are handled by `Shell` in
 
 Modules:
 - `CharacterPage.jsx` — home screen: avatar, Peso/Tareas cubes, module nav grid.
-- `TareasSection.jsx` — the per-day to-do list.
+- `TareasSection.jsx` — the per-day to-do list, plus undated Pendientes.
 - `IdiomasSection.jsx` — hub over Tarjetas + Reglas.
   - `CardsSection.jsx` — flashcard decks (Leitner boxes, weighted draw).
   - `RulesSection.jsx` — Reglas: Spanish grammar rules in nested folders.

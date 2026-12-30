@@ -4,7 +4,7 @@ import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import {
   TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, typeOf, TaskShape,
-  todayISO, shiftISO, taskDay, isRestDay,
+  todayISO, shiftISO, taskDay, isRestDay, PENDING_DAY,
 } from './taskTypes.jsx';
 import { useStoredState } from '../drafts.js';
 
@@ -26,6 +26,9 @@ const fmtDate = (iso) => {
 // Varkanis / Cuerpo / Estudio), shown as a coloured shape that fills in when
 // done; the list is grouped by type. A task is
 // { id, title, done, type, day, created_at } on profile.tasks.
+// Pendientes are tasks without a date (`day: PENDING_DAY`). Ticking one there
+// files it under today as done and marks it `queued`, so it stays in Pendientes
+// for the rest of the day and can be unticked back.
 export default function TareasSection({ rootOnBack }) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
@@ -34,7 +37,9 @@ export default function TareasSection({ rootOnBack }) {
   const setTasks = (updater) =>
     update((curr) => ({ tasks: updater(Array.isArray(curr.tasks) ? curr.tasks : []) }));
 
-  const [day, setDay] = useState(todayISO());
+  const [navDay, setDay] = useState(todayISO());
+  const [showPending, setShowPending] = useState(false);
+  const day = showPending ? PENDING_DAY : navDay;
   const [draft, setDraft] = useStoredState(`lr:taskDraft:${profile.id}`, '');
   const [draftType, setDraftType] = useStoredState(`lr:taskDraftType:${profile.id}`, DEFAULT_TYPE);
   const [menuId, setMenuId] = useState(null);   // task with its gear menu open
@@ -51,6 +56,8 @@ export default function TareasSection({ rootOnBack }) {
   }, [menuId]);
 
   const goDay = (delta) => { setDay((d) => shiftISO(d, delta)); setMenuId(null); setEditId(null); };
+
+  const openPending = (open) => { setShowPending(open); setMenuId(null); setEditId(null); };
 
   // ---- Drag-to-reorder ----------------------------------------------------
   // Rows render in profile.tasks order (within each type group). Dragging a row
@@ -148,7 +155,11 @@ export default function TareasSection({ rootOnBack }) {
     setDraft('');
   };
   const toggle = (id) =>
-    setTasks((l) => l.map((x) => (x.id === id ? { ...x, done: !x.done, missed: false } : x)));
+    setTasks((l) => l.map((x) => {
+      if (x.id !== id) return x;
+      const next = { ...x, done: !x.done, missed: false };
+      return showPending ? { ...next, queued: true, day: next.done ? todayISO() : PENDING_DAY } : next;
+    }));
   // Right-click marks a task as NOT done for the day (struck shape); persists.
   const toggleMissed = (id) =>
     setTasks((l) => l.map((x) => (x.id === id ? { ...x, missed: !x.missed, done: false } : x)));
@@ -165,20 +176,22 @@ export default function TareasSection({ rootOnBack }) {
   };
   const cancelEdit = () => setEditId(null);
 
-  const dayTasks = tasks.filter((x) => taskDay(x) === day);
+  const dayTasks = tasks.filter((x) => taskDay(x) === day
+    || (showPending && x.queued && x.done && taskDay(x) === todayISO()));
+  const pendingCount = tasks.filter((x) => taskDay(x) === PENDING_DAY).length;
   const groups = TYPE_ORDER
     .map((tp) => ({ type: tp, items: dayTasks.filter((x) => typeOf(x) === tp) }))
     .filter((g) => g.items.length);
   // Past days show a plain flat list (no type headings); today (and future)
   // keep the type-grouped layout with labels.
-  const isPast = day < todayISO();
+  const isPast = !showPending && day < todayISO();
 
   const showTypePicker = draft.trim().length > 0;
   // Saturdays are a rest day: no adding, no list — just the "Día libre" screen.
   // Any tasks that already live on a Saturday stay in the profile, just hidden.
-  const restDay = isRestDay(day);
+  const restDay = !showPending && isRestDay(day);
 
-  const dayLabel = fmtDate(day);
+  const dayLabel = fmtDate(navDay);
 
   const renderTask = (task, listKey, ids) => {
     const ty = typeOf(task);
@@ -213,7 +226,7 @@ export default function TareasSection({ rootOnBack }) {
         <button
           className="tareas-check"
           onClick={() => toggle(task.id)}
-          onContextMenu={(e) => { e.preventDefault(); toggleMissed(task.id); }}
+          onContextMenu={(e) => { e.preventDefault(); if (!showPending) toggleMissed(task.id); }}
           role="checkbox"
           aria-checked={task.done}
           aria-label={task.title}
@@ -275,13 +288,24 @@ export default function TareasSection({ rootOnBack }) {
   );
 
   return (
-    <SubPage title={t('tareas.title')} onBack={rootOnBack}>
+    <SubPage
+      title={t(showPending ? 'tareas.pending' : 'tareas.title')}
+      onBack={showPending ? () => openPending(false) : rootOnBack}
+    >
       <div className="tareas">
-        <div className="tareas-daynav">
-          <button className="tareas-day-arrow" onClick={() => goDay(-1)} aria-label={t('tareas.yesterday')}>‹</button>
-          <span className="tareas-day-label">{dayLabel}</span>
-          <button className="tareas-day-arrow" onClick={() => goDay(1)} aria-label={t('tareas.tomorrow')}>›</button>
-        </div>
+        {!showPending && (
+          <>
+            <div className="tareas-daynav">
+              <button className="tareas-day-arrow" onClick={() => goDay(-1)} aria-label={t('tareas.yesterday')}>‹</button>
+              <span className="tareas-day-label">{dayLabel}</span>
+              <button className="tareas-day-arrow" onClick={() => goDay(1)} aria-label={t('tareas.tomorrow')}>›</button>
+            </div>
+            <button className="habito-pend-btn tareas-pend-btn" onClick={() => openPending(true)}>
+              {t('tareas.pending')}
+              {pendingCount > 0 && <span className="habito-precedents-count">{pendingCount}</span>}
+            </button>
+          </>
+        )}
 
         {restDay ? (
           <div className="tareas-rest">{t('tareas.diaLibre')}</div>
@@ -291,7 +315,7 @@ export default function TareasSection({ rootOnBack }) {
               <input
                 className="cards-field-input tareas-input"
                 value={draft}
-                placeholder={t('tareas.placeholder')}
+                placeholder={t(showPending ? 'tareas.pendingPlaceholder' : 'tareas.placeholder')}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') add(); }}
                 maxLength={120}

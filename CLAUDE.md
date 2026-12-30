@@ -261,6 +261,12 @@ month calendar (`habitPath.js` + `HabitCalendar.jsx`); days with a precedente
 open it. Pendientes lists only the
 current page's queue.
 
+## Tareas › Pendientes
+
+Undated tasks live in the same `profiles.tasks` with `day: 'pendiente'`
+(`PENDING_DAY`), so per-day lists skip them. Ticking one there moves it to today
+as done (`queued: true` keeps it visible in Pendientes until the day ends).
+
 ## Unsent profile edits
 
 `ProfileContext` mirrors every edit the server hasn't confirmed to localStorage
