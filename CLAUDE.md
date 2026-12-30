@@ -170,6 +170,9 @@ set null, so deleting a folder drops its boards to the root). Boards and folders
 both have `pinned` — pinned items head their own list. Pin/move go through
 `setBoardMeta()`, which doesn't bump `updated_at`.
 
+The lists (not board contents) are cached in localStorage (`lr.boards`, per user,
+cleared on sign-out), prefetched on app start and refreshed on every visit.
+
 ## Calendario (Héroe › Calendario)
 
 `src/apocrypha/CalendarioSection.jsx`, Google-Calendar layout in the app's

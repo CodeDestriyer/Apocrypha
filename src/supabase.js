@@ -29,6 +29,7 @@ async function sessionUser() {
 // launch and reconcile with the DB in the background (see ProfileContext).
 const PROFILE_CACHE_KEY = 'lr.profile';
 export const BANK_MARKS_KEY = 'lr.bankMarks'; // see apocrypha/bank.js
+export const BOARDS_CACHE_KEY = 'lr.boards'; // see apocrypha/board/store.js
 
 export function readStoredUser() {
   try {
@@ -78,6 +79,7 @@ export async function signInWithGoogle() {
 export async function signOut() {
   clearCachedProfile();
   try { window.localStorage.removeItem(BANK_MARKS_KEY); } catch {}
+  try { window.localStorage.removeItem(BOARDS_CACHE_KEY); } catch {}
   await supabase.auth.signOut();
 }
 

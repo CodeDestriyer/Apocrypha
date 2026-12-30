@@ -3,8 +3,8 @@ import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import BoardEditor from './board/BoardEditor.jsx';
 import {
-  createBoard, createFolder, deleteBoard, deleteFolder, forgetCam, listBoards, listFolders,
-  loadBoard, saveBoard, setBoardMeta, updateFolder,
+  createBoard, createFolder, deleteBoard, deleteFolder, fetchLists, forgetCam,
+  loadBoard, readLists, saveBoard, setBoardMeta, updateFolder, writeLists,
 } from './board/store.js';
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
@@ -35,8 +35,8 @@ function PinIcon() {
 // Pinned items head their own list (root or folder).
 export default function PizarraSection({ rootOnBack }) {
   const { t } = useStrings();
-  const [boards, setBoards] = useState(null);
-  const [folders, setFolders] = useState([]);
+  const [boards, setBoards] = useState(() => readLists()?.boards ?? null);
+  const [folders, setFolders] = useState(() => readLists()?.folders ?? []);
   const [folderId, setFolderId] = useState(null); // folder being viewed; null = root
   const [openId, setOpenId] = useState(null);
   const [menu, setMenu] = useState(null); // { id, moving? }
@@ -45,11 +45,33 @@ export default function PizarraSection({ rootOnBack }) {
   const [busy, setBusy] = useState(false);
   const menuRef = useRef(null);
 
-  const refresh = () => listBoards().then(setBoards).catch((e) => { console.error(e); setBoards([]); });
+  const edits = useRef(0);
+  const editBoards = (fn) => { edits.current += 1; setBoards(fn); };
+  const editFolders = (fn) => { edits.current += 1; setFolders(fn); };
+
+  const alive = useRef(true);
+  const refresh = async () => {
+    try {
+      let seen, fresh;
+      // An edit made while the lists were in flight isn't in them: read again.
+      do {
+        seen = edits.current;
+        fresh = await fetchLists();
+      } while (alive.current && seen !== edits.current);
+      if (!alive.current) return;
+      setBoards(fresh.boards);
+      setFolders(fresh.folders);
+    } catch (e) {
+      console.error(e);
+    }
+  };
   useEffect(() => {
+    alive.current = true;
     refresh();
-    listFolders().then(setFolders).catch(console.error);
+    return () => { alive.current = false; };
   }, []);
+
+  useEffect(() => { if (boards) writeLists(boards, folders); }, [boards, folders]);
 
   useEffect(() => {
     if (menu == null) return undefined;
@@ -74,15 +96,15 @@ export default function PizarraSection({ rootOnBack }) {
   );
   const visibleFolders = folderId ? [] : [...folders].sort(folderOrder);
 
-  const patchBoard = (id, patch) => setBoards((list) => (list || []).map((x) => (x.id === id ? { ...x, ...patch } : x)));
-  const patchFolder = (id, patch) => setFolders((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const patchBoard = (id, patch) => editBoards((list) => (list || []).map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const patchFolder = (id, patch) => editFolders((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
   const add = async () => {
     if (busy) return;
     setBusy(true);
     try {
       const row = await createBoard('', undefined, folderId);
-      setBoards((list) => [row, ...(list || [])]);
+      editBoards((list) => [row, ...(list || [])]);
       setOpenId(row.id);
     } catch (e) {
       console.error(e);
@@ -96,7 +118,7 @@ export default function PizarraSection({ rootOnBack }) {
     setBusy(true);
     try {
       const row = await createFolder('');
-      setFolders((list) => [...list, row]);
+      editFolders((list) => [...list, row]);
       setRenaming({ id: row.id, kind: 'folder', title: '' });
     } catch (e) {
       console.error(e);
@@ -111,7 +133,7 @@ export default function PizarraSection({ rootOnBack }) {
       const full = await loadBoard(b.id);
       const title = `${b.title || t('pizarra.untitled')} ${t('pizarra.copySuffix')}`;
       const row = await createBoard(title, full.data, b.folder_id || null);
-      setBoards((list) => [row, ...(list || [])]);
+      editBoards((list) => [row, ...(list || [])]);
     } catch (e) {
       console.error(e);
     }
@@ -143,7 +165,7 @@ export default function PizarraSection({ rootOnBack }) {
     try {
       await deleteBoard(b.id);
       forgetCam(b.id);
-      setBoards((list) => (list || []).filter((x) => x.id !== b.id));
+      editBoards((list) => (list || []).filter((x) => x.id !== b.id));
     } catch (e) {
       console.error(e);
     }
@@ -154,8 +176,8 @@ export default function PizarraSection({ rootOnBack }) {
     if (!window.confirm(t('pizarra.folderDeleteConfirm', { title: f.title || t('pizarra.untitled') }))) return;
     try {
       await deleteFolder(f.id);
-      setFolders((list) => list.filter((x) => x.id !== f.id));
-      setBoards((list) => (list || []).map((x) => (x.folder_id === f.id ? { ...x, folder_id: null } : x)));
+      editFolders((list) => list.filter((x) => x.id !== f.id));
+      editBoards((list) => (list || []).map((x) => (x.folder_id === f.id ? { ...x, folder_id: null } : x)));
       if (folderId === f.id) setFolderId(null);
     } catch (e) {
       console.error(e);

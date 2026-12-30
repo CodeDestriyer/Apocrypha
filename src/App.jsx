@@ -10,6 +10,7 @@ import CardsSection from './apocrypha/CardsSection.jsx';
 import RulesSection from './apocrypha/RulesSection.jsx';
 import ConocimientoSection from './apocrypha/ConocimientoSection.jsx';
 import PizarraSection from './apocrypha/PizarraSection.jsx';
+import { prefetchLists } from './apocrypha/board/store.js';
 import CalendarioSection from './apocrypha/CalendarioSection.jsx';
 import { resyncPush } from './apocrypha/calendarStore.js';
 import SaludSection from './apocrypha/SaludSection.jsx';
@@ -168,6 +169,7 @@ function Shell() {
   useHabitTaskSync(status === 'ready');
   useBankSync(status === 'ready');
   useEffect(() => { if (status === 'ready') resyncPush(); }, [status]);
+  useEffect(() => { if (showApp && status === 'ready') prefetchLists(); }, [showApp, status]);
 
   useEffect(() => {
     // Clear the splash stuck-recovery timer once we render real content —

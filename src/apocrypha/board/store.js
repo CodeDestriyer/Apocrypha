@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase.js';
+import { BOARDS_CACHE_KEY, readStoredUser, supabase } from '../../supabase.js';
 
 const LIST_COLS = 'id, title, updated_at, folder_id, pinned';
 
@@ -77,6 +77,47 @@ export async function updateFolder(id, patch) {
 export async function deleteFolder(id) {
   const { error } = await supabase.from('board_folders').delete().eq('id', id);
   if (error) throw error;
+}
+
+// Last known lists (no board contents), so the section paints instantly and
+// refreshes behind.
+let lists = null; // { uid, boards, folders }
+
+export function readLists() {
+  const uid = readStoredUser()?.id;
+  if (!uid) return null;
+  if (lists?.uid === uid) return lists;
+  try {
+    const c = JSON.parse(localStorage.getItem(BOARDS_CACHE_KEY));
+    lists = c?.uid === uid && Array.isArray(c.boards) && Array.isArray(c.folders) ? c : null;
+  } catch {
+    lists = null;
+  }
+  return lists;
+}
+
+export function writeLists(boards, folders) {
+  const uid = readStoredUser()?.id;
+  if (!uid) return;
+  lists = { uid, boards, folders };
+  try { localStorage.setItem(BOARDS_CACHE_KEY, JSON.stringify(lists)); } catch {}
+}
+
+export async function fetchLists() {
+  const [boards, folders] = await Promise.all([listBoards(), listFolders()]);
+  return { boards, folders };
+}
+
+export async function prefetchLists() {
+  const uid = readStoredUser()?.id;
+  const before = readLists();
+  try {
+    const { boards, folders } = await fetchLists();
+    // The section may have written something newer meanwhile.
+    if (readStoredUser()?.id === uid && readLists() === before) writeLists(boards, folders);
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 const camKey = (id) => `lr.board.cam.${id}`;
