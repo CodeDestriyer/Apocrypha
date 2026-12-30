@@ -23,6 +23,9 @@ Modules:
   Zettelkasten of flat, atomic notes, no folders. A SEPARATE section from Reglas on purpose: the
   two hold different material and are free to diverge in layout, copy and
   features. Neither is expected to keep in step with the other.
+- **DefinicionesSection.jsx** — Conocimiento › Definiciones (header button): a
+  glossary of terms. Stored in `profile.notes` with `kind: 'def'`; the notes feed,
+  tags and Repasar skip them.
 - `PizarraSection.jsx` — Pizarras: Miro-style whiteboards (list of boards; each
   opens full-screen in `board/BoardEditor.jsx`). Stored in the `boards` table,
   not on the profile. Editing is desktop-only; narrow screens get pan/zoom view.

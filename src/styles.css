@@ -2459,6 +2459,25 @@ body {
   .nota-top-row > .nota-slide { flex-basis: 52px; min-width: 52px; }
   .cards-study-btn.nota-repasar-btn { font-size: 19px; letter-spacing: 0.08em; padding-left: 4px; padding-right: 4px; }
 }
+.nota-defs-btn {
+  justify-self: end;
+  width: 36px; height: 36px; padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--cream);
+  color: var(--wine); cursor: pointer; transition: background 0.15s;
+}
+.nota-defs-btn:hover { background: #f2f2f2; }
+.def-top-row { display: flex; gap: 8px; }
+.def-search {
+  flex: 1; min-width: 0; box-sizing: border-box;
+  padding: 0 14px; border: 1.5px solid var(--wine); border-radius: 4px;
+  background: #ffffff; color: var(--ink); font-family: inherit; font-size: 17px; outline: none;
+}
+.def-search:focus { box-shadow: 0 0 0 1px var(--wine); }
+.def-card { padding-right: 15px; font-family: 'EB Garamond', serif; overflow-wrap: anywhere; }
+.def-term { display: block; font-size: 18px; font-weight: 700; color: var(--wine); }
+.def-body { display: block; margin-top: 2px; font-size: 16px; line-height: 1.35; color: var(--ink); white-space: pre-wrap; }
+.def-body-input { resize: vertical; line-height: 1.4; }
 .nota-pin { flex: none; color: var(--gold-dim); transform: rotate(35deg); }
 .nota-ctx-menu { position: fixed; right: auto; min-width: 160px; z-index: 1000; }
 .nota-tag-rename { width: 220px; padding: 6px; }

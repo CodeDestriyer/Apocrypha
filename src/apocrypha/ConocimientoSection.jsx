@@ -7,6 +7,7 @@ import RichEditor from './RichEditor.jsx';
 import TagInput, { normTag } from './tags.jsx';
 import { renderBody } from './richText.jsx';
 import { useAutosavedItem } from '../drafts.js';
+import DefinicionesSection, { isDef, hasDefDraft } from './DefinicionesSection.jsx';
 
 const GEAR_PATH = "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z";
 
@@ -178,12 +179,15 @@ function NotaCard({ nota, onOpen, onMenu, t }) {
 //
 // Nota: { id, title, body, tags: [string], pinned?, created_at }   on profile.notes
 //
+// Definitions share the column (kind: 'def') but live on their own page, see
+// DefinicionesSection.jsx; everything here works on the notes without them.
+//
 // Folder-era columns (note_groups, note_layout) and the `groupId` on older
 // notes are no longer read. They stay in the database untouched.
 export default function ConocimientoSection({ rootOnBack }) {
   const { profile, update } = useProfile();
   const { t } = useStrings();
-  const notes = profile.notes ?? [];
+  const notes = useMemo(() => (profile.notes ?? []).filter((n) => !isDef(n)), [profile.notes]);
 
   const setNotes = (updater) =>
     update((curr) => ({ notes: updater(curr.notes ?? []) }));
@@ -215,6 +219,7 @@ export default function ConocimientoSection({ rootOnBack }) {
   const [cardMenu, setCardMenu] = useState(null); // { id, x, y } — right-click menu on a feed card
   const [studying, setStudying] = useState(null);   // null | { tag: null | string, ids: [id] }
   const cardMenuRef = useRef(null);
+  const [defsOpen, setDefsOpen] = useState(() => hasDefDraft(profile.id));
   const [tagMenu, setTagMenu] = useState(null);   // { tag, draft, x, y } — right-click rename on a tag chip
   const tagMenuRef = useRef(null);
 
@@ -376,6 +381,14 @@ export default function ConocimientoSection({ rootOnBack }) {
   } else {
     pageTitle = t('conocimiento.title');
     onBack = rootOnBack;
+    headerRight = (
+      <button className="nota-defs-btn" onClick={() => setDefsOpen(true)} aria-label={t('definiciones.title')} title={t('definiciones.title')}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 19.5V5a2.5 2.5 0 0 1 2.5-2.5H20v19H6.5a2.5 2.5 0 0 1 0-5H20"/>
+          <path d="m8.8 13 3.2-7.5 3.2 7.5M9.9 10.5h4.2"/>
+        </svg>
+      </button>
+    );
   }
 
   // ── Body ─────────────────────────────────────────────────────
@@ -548,6 +561,8 @@ export default function ConocimientoSection({ rootOnBack }) {
       </>
     );
   }
+
+  if (defsOpen) return <DefinicionesSection onBack={() => setDefsOpen(false)} />;
 
   return (
     <SubPage title={pageTitle} onBack={onBack} headerRight={headerRight}>
