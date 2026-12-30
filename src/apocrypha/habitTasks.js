@@ -17,7 +17,7 @@ export const habitTaskType = (h) => (TASK_TYPES[h?.taskType] ? h.taskType : DEFA
 const habitTaskId = (habitId, day) => `hab:${habitId}:${day}`;
 
 // The habit's log brought up to date with its tasks; same object if it already is.
-function foldLog(h, tasks) {
+export function habitLog(h, tasks) {
   const log = h.log ?? {};
   let next = log;
   for (const x of tasks) {
@@ -33,7 +33,7 @@ function foldLog(h, tasks) {
 // Days done since the start (or last reset), today included.
 export function habitDaysDone(h, tasks, today) {
   const since = localISO(new Date(h.since));
-  const log = foldLog(h, tasks) ?? {};
+  const log = habitLog(h, tasks) ?? {};
   return Object.keys(log).filter((d) => d >= since && d <= today && log[d]).length;
 }
 export const habitTaskOn = (h, tasks, day) => tasks.find((x) => x.id === habitTaskId(h.id, day));
@@ -47,7 +47,7 @@ function planHabitTasks(habits, tasks, today) {
   let changed = false;
   const nextHabits = habits.map((prev) => {
     if (!isTaskHabit(prev)) return prev;
-    const log = foldLog(prev, tasks);
+    const log = habitLog(prev, tasks);
     const h = log === prev.log ? prev : { ...prev, log };
     if (h !== prev) changed = true;
     if (h.taskUntil >= tomorrow) return h;

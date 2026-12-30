@@ -251,13 +251,14 @@ Money helpers shared with Finanzas live in `money.js`.
 `HabitosSection.jsx`, two pages like Finanzas (`SwipePages` on the phone, tabs
 on desktop). **Dejar**: quit-counters grouped by mark; a
 precedente restarts the counter (`streaksOf` in `precedents.js`, derived — nothing
-is overwritten); its detail draws the path as a month calendar (`HabitPath.jsx`).
-Reiniciar closes the run into `habit.runs`. **Hacer**: `type: 'evento'`
+is overwritten). Reiniciar closes the run into `habit.runs`. **Hacer**: `type: 'evento'`
 (plain day counters, no tasks; "Terminar" sets `habit.ended`, freezing the
 count and moving it to the Terminados screen, "Reactivar" clears it) and `type: 'tareas'`. The latter are
 handed out daily as tasks (`habitTasks.js`); each day's result is kept in
 `habit.log` (`{ day: 0|1 }`, derived from the tasks, survives their deletion)
-and the card shows the count of days done. Pendientes lists only the
+and the card shows the count of days done. Every detail draws the path as a
+month calendar (`habitPath.js` + `HabitCalendar.jsx`); days with a precedente
+open it. Pendientes lists only the
 current page's queue.
 
 ## Tareas › Pendientes

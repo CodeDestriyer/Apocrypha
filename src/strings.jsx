@@ -211,6 +211,7 @@ const DICT = {
   'habits.notePlaceholder': 'Nota…',
   'habits.addPrecedent': 'Crear precedente',
   'habits.precedents': 'Precedentes',
+  'habits.streak': 'Racha',
   'habits.record': 'Récord',
   'habits.precedentDate': 'Fecha',
   'habits.precedentReason': 'Motivo',
