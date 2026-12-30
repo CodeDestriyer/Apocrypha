@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+
 // Task categories for the daily Tareas list. Each type is told apart by both a
 // shape and a colour; the shape is drawn as an outline while the task is open
 // and filled in once it's done. Shared by the Tareas section and the Hero cube.
@@ -45,6 +47,19 @@ export const taskDay = (task) => {
   }
   return todayISO();
 };
+
+// Tap toggles done, a second quick tap on the same task marks it missed. The
+// first tap acts at once (no waiting for a possible second one) and always
+// clears `missed`, so `onMiss` may be a toggle.
+export function useTaskTap(onToggle, onMiss) {
+  const last = useRef(null);
+  return (id) => {
+    const now = Date.now();
+    const double = last.current?.id === id && now - last.current.at < 320;
+    last.current = double ? null : { id, at: now };
+    (double ? onMiss : onToggle)(id);
+  };
+}
 
 const STAR_POINTS =
   '12,3 14.17,9.01 20.56,9.22 15.52,13.14 17.29,19.28 12,15.7 6.71,19.28 8.48,13.14 3.44,9.22 9.83,9.01';

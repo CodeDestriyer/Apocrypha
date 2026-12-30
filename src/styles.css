@@ -2592,6 +2592,7 @@ body {
 /* Day pager — step to yesterday / tomorrow */
 .tareas-daynav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 14px; }
 .tareas-day-arrow {
+  position: relative;
   flex: none;
   width: 42px; height: 42px;
   display: grid; place-items: center;
@@ -2601,6 +2602,13 @@ body {
   font-size: 24px; line-height: 1; cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   transition: filter 0.15s, transform 0.06s;
+}
+.tareas-day-badge {
+  position: absolute; top: -8px; right: -8px;
+  min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
+  display: grid; place-items: center;
+  border-radius: 999px; background: #d3261a; color: #fff;
+  font-family: system-ui, sans-serif; font-size: 12px; font-weight: 700; line-height: 1;
 }
 .tareas-day-arrow:hover { filter: brightness(1.15); }
 .tareas-day-arrow:active { transform: scale(0.94); }
@@ -2721,6 +2729,8 @@ body {
 }
 .tareas-item.done .tareas-text { color: var(--text-dim); text-decoration: line-through; }
 .tareas-item.missed .tareas-text { color: var(--text-dim); }
+/* Double tap marks a task missed: no zoom, no word selection. */
+.tareas-check, .tareas-text, .tareas-cube-shape { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 /* Per-task gear → small popover: Editar / Eliminar */
 .tareas-gear { flex: none; position: relative; }
 .tareas-gear-btn {

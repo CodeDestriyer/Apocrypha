@@ -5,7 +5,7 @@ import { signOut } from '../supabase.js';
 import InstallAppButton from '../InstallAppButton.jsx';
 import NavTree from '../NavTree.jsx';
 import { WeightGraph, latestEntry } from './weightChart.jsx';
-import { typeOf, TaskShape, todayISO, taskDay, TYPE_ORDER, isRestDay } from './taskTypes.jsx';
+import { typeOf, TaskShape, todayISO, taskDay, TYPE_ORDER, isRestDay, useTaskTap } from './taskTypes.jsx';
 
 function SettingsMenu({ setEditingInfo }) {
   const { t } = useStrings();
@@ -105,6 +105,7 @@ function HeroCubes({ t, onNavigate, log, tasks, onToggleTask, onMissTask }) {
     .sort((a, b) => TYPE_ORDER.indexOf(typeOf(a)) - TYPE_ORDER.indexOf(typeOf(b)))
     .slice(0, 8);
   const extra = total - preview.length;
+  const tap = useTaskTap((id) => onToggleTask?.(id), (id) => onMissTask?.(id));
   const openTareas = () => onNavigate && onNavigate('tareas');
   const openPeso = () => onNavigate && onNavigate('peso');
   return (
@@ -160,7 +161,7 @@ function HeroCubes({ t, onNavigate, log, tasks, onToggleTask, onMissTask }) {
                   <button
                     type="button"
                     className="tareas-cube-shape"
-                    onClick={(e) => { e.stopPropagation(); onToggleTask && onToggleTask(task.id); }}
+                    onClick={(e) => { e.stopPropagation(); tap(task.id); }}
                     onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMissTask && onMissTask(task.id); }}
                     aria-label={task.title}
                     aria-pressed={task.done}

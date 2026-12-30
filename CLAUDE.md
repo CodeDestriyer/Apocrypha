@@ -266,6 +266,9 @@ Undated tasks live in the same `profiles.tasks` with `day: 'pendiente'`
 (`PENDING_DAY`), so per-day lists skip them. Ticking one there moves it to today
 as done (`queued: true` keeps it visible in Pendientes until the day ends).
 
+Every past task should end up done or missed (double tap / right-click). The red
+badge on ‹ counts those with neither mark in the last 30 days.
+
 ## Unsent profile edits
 
 `ProfileContext` mirrors every edit the server hasn't confirmed to localStorage

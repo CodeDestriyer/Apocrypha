@@ -4,7 +4,7 @@ import { useStrings } from '../strings.jsx';
 import SubPage from './SubPage.jsx';
 import {
   TASK_TYPES, TYPE_ORDER, DEFAULT_TYPE, typeOf, TaskShape,
-  todayISO, shiftISO, taskDay, isRestDay, PENDING_DAY,
+  todayISO, shiftISO, taskDay, isRestDay, PENDING_DAY, useTaskTap,
 } from './taskTypes.jsx';
 import { useStoredState } from '../drafts.js';
 
@@ -160,9 +160,10 @@ export default function TareasSection({ rootOnBack }) {
       const next = { ...x, done: !x.done, missed: false };
       return showPending ? { ...next, queued: true, day: next.done ? todayISO() : PENDING_DAY } : next;
     }));
-  // Right-click marks a task as NOT done for the day (struck shape); persists.
+  // Right-click (or a double tap) marks a task as NOT done for the day (struck shape); persists.
   const toggleMissed = (id) =>
     setTasks((l) => l.map((x) => (x.id === id ? { ...x, missed: !x.missed, done: false } : x)));
+  const tap = useTaskTap(toggle, showPending ? toggle : toggleMissed);
   const remove = (id) => { setTasks((l) => l.filter((x) => x.id !== id)); setMenuId(null); setEditId(null); };
 
   const startEdit = (task) => {
@@ -179,6 +180,15 @@ export default function TareasSection({ rootOnBack }) {
   const dayTasks = tasks.filter((x) => taskDay(x) === day
     || (showPending && x.queued && x.done && taskDay(x) === todayISO()));
   const pendingCount = tasks.filter((x) => taskDay(x) === PENDING_DAY).length;
+  // Past tasks of the last 30 days marked neither done nor missed, counting only
+  // days before the one on screen, so paging back leads to them.
+  const today = todayISO();
+  const before = navDay < today ? navDay : today;
+  const monthAgo = shiftISO(today, -30);
+  const unanswered = tasks.filter((x) => {
+    const d = taskDay(x);
+    return !x.done && !x.missed && d < before && d >= monthAgo;
+  }).length;
   const groups = TYPE_ORDER
     .map((tp) => ({ type: tp, items: dayTasks.filter((x) => typeOf(x) === tp) }))
     .filter((g) => g.items.length);
@@ -225,7 +235,7 @@ export default function TareasSection({ rootOnBack }) {
       >
         <button
           className="tareas-check"
-          onClick={() => toggle(task.id)}
+          onClick={() => tap(task.id)}
           onContextMenu={(e) => { e.preventDefault(); if (!showPending) toggleMissed(task.id); }}
           role="checkbox"
           aria-checked={task.done}
@@ -233,7 +243,7 @@ export default function TareasSection({ rootOnBack }) {
         >
           <TaskShape type={ty} done={task.done} missed={task.missed} size={26} />
         </button>
-        <span className="tareas-text" onClick={() => toggle(task.id)}>{task.title}</span>
+        <span className="tareas-text" onClick={() => tap(task.id)}>{task.title}</span>
         <div className="tareas-gear" ref={menuId === task.id ? menuRef : null}>
           <button
             className="tareas-gear-btn"
@@ -296,7 +306,10 @@ export default function TareasSection({ rootOnBack }) {
         {!showPending && (
           <>
             <div className="tareas-daynav">
-              <button className="tareas-day-arrow" onClick={() => goDay(-1)} aria-label={t('tareas.yesterday')}>‹</button>
+              <button className="tareas-day-arrow" onClick={() => goDay(-1)} aria-label={t('tareas.yesterday')}>
+                ‹
+                {unanswered > 0 && <span className="tareas-day-badge">{unanswered}</span>}
+              </button>
               <span className="tareas-day-label">{dayLabel}</span>
               <button className="tareas-day-arrow" onClick={() => goDay(1)} aria-label={t('tareas.tomorrow')}>›</button>
             </div>
